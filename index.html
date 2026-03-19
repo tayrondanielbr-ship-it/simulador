@@ -1,0 +1,3670 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>SIMULADOR FRONTERA — CÚCUTA / TÁCHIRA</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Bebas+Neue&family=Barlow+Condensed:wght@300;400;600;700&display=swap');
+:root{
+  --bg:#080c10;--panel:#0d1219;--border:#1a2535;
+  --accent:#00e5ff;--accent2:#ff4b2b;
+  --col:#00c27a;--ven:#e8b800;
+  --text:#c8d8e8;--dim:#4a6070;
+  --low:#1a7a4a;--med:#b87a00;--high:#cc4400;--crit:#ff1a1a;
+  --mono:'Share Tech Mono',monospace;
+  --head:'Bebas Neue',sans-serif;
+  --body:'Barlow Condensed',sans-serif;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{
+  background:var(--bg);color:var(--text);font-family:var(--body);
+  height:100vh;overflow:hidden;
+  display:grid;
+  grid-template-rows:52px 1fr;
+  grid-template-columns:260px 1fr 300px;
+  grid-template-areas:"hd hd hd" "lp mp rp";
+}
+body::after{content:'';position:fixed;inset:0;
+  background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,0.05) 2px,rgba(0,0,0,0.05) 4px);
+  pointer-events:none;z-index:9999;}
+
+/* TOAST NOTIFICATIONS */
+#toast-container{
+  position:fixed; bottom:18px; right:320px; z-index:9000;
+  display:flex; flex-direction:column-reverse; gap:8px;
+  pointer-events:none; max-width:380px;
+}
+.toast{
+  pointer-events:auto;
+  background:rgba(10,16,24,0.92); border:1px solid var(--accent);
+  border-left:4px solid var(--accent); border-radius:6px;
+  padding:12px 16px; font-family:var(--body); font-size:17px;
+  color:#e0ecf4; line-height:1.35; letter-spacing:0.3px;
+  box-shadow:0 0 20px rgba(0,229,255,0.15), 0 4px 16px rgba(0,0,0,0.5);
+  opacity:0; transform:translateX(30px);
+  animation:toast-in 0.4s ease forwards;
+}
+.toast.toast-out{
+  animation:toast-out 0.5s ease forwards;
+}
+.toast.toast-warn{ border-color:var(--ven); border-left-color:var(--ven);
+  box-shadow:0 0 20px rgba(232,184,0,0.15), 0 4px 16px rgba(0,0,0,0.5); }
+.toast.toast-danger{ border-color:var(--accent2); border-left-color:var(--accent2);
+  box-shadow:0 0 20px rgba(255,75,43,0.15), 0 4px 16px rgba(0,0,0,0.5); }
+.toast .toast-icon{ margin-right:8px; font-size:19px; }
+.toast .toast-title{ font-family:var(--head); font-size:20px; letter-spacing:2px;
+  color:var(--accent); display:block; margin-bottom:3px; }
+.toast.toast-warn .toast-title{ color:var(--ven); }
+.toast.toast-danger .toast-title{ color:var(--accent2); }
+@keyframes toast-in{ to{ opacity:1; transform:translateX(0); } }
+@keyframes toast-out{ to{ opacity:0; transform:translateX(30px); } }
+
+/* HEADER */
+header{grid-area:hd;display:flex;align-items:center;justify-content:space-between;
+  padding:0 20px;background:var(--panel);border-bottom:1px solid var(--border);}
+.h-title{font-family:var(--head);font-size:22px;letter-spacing:4px;color:var(--accent);text-shadow:0 0 20px rgba(0,229,255,.4);}
+.h-flags{display:flex;gap:14px;align-items:center;}
+.pill{font-family:var(--mono);font-size:10px;padding:3px 10px;border-radius:2px;letter-spacing:2px;}
+.pill-col{background:rgba(0,194,122,.12);border:1px solid var(--col);color:var(--col);}
+.pill-ven{background:rgba(232,184,0,.12);border:1px solid var(--ven);color:var(--ven);}
+.h-status{font-family:var(--mono);font-size:11px;color:var(--accent);display:flex;gap:18px;align-items:center;}
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--accent);
+  box-shadow:0 0 8px var(--accent);animation:pulse 1.4s ease-in-out infinite;margin-right:5px;vertical-align:middle;}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.4;transform:scale(.7)}}
+
+/* LEFT PANEL */
+#lp{grid-area:lp;background:var(--panel);border-right:1px solid var(--border);
+  overflow-y:auto;display:flex;flex-direction:column;
+  scrollbar-width:thin;scrollbar-color:var(--border) transparent;}
+.sec{font-family:var(--mono);font-size:9px;letter-spacing:3px;color:var(--dim);
+  padding:10px 14px 5px;border-bottom:1px solid var(--border);text-transform:uppercase;}
+.time-wrap{text-align:center;padding:14px 14px 6px;}
+.time-big{font-family:var(--head);font-size:52px;color:var(--accent);
+  text-shadow:0 0 28px rgba(0,229,255,.5);line-height:1;letter-spacing:3px;}
+.time-ctx{font-family:var(--mono);font-size:9px;color:var(--dim);margin-top:3px;letter-spacing:2px;}
+.slider-wrap{padding:5px 14px 10px;}
+input[type=range]{width:100%;appearance:none;height:3px;background:var(--border);border-radius:2px;outline:none;cursor:pointer;}
+input[type=range]::-webkit-slider-thumb{appearance:none;width:13px;height:13px;border-radius:50%;
+  background:var(--accent);box-shadow:0 0 10px var(--accent);cursor:pointer;}
+.marks{display:flex;justify-content:space-between;font-family:var(--mono);font-size:8px;color:var(--dim);padding:3px 0 0;}
+.day-row{display:flex;gap:7px;padding:8px 14px;}
+.dbtn{flex:1;padding:6px 2px;border:1px solid var(--border);background:transparent;color:var(--dim);
+  font-family:var(--mono);font-size:9px;letter-spacing:1px;cursor:pointer;transition:all .2s;border-radius:2px;text-align:center;}
+.dbtn.on{border-color:var(--accent);color:var(--accent);background:rgba(0,229,255,.07);}
+
+/* RÍOS */
+.rivers{padding:8px 14px;display:flex;flex-direction:column;gap:9px;}
+.river-name{font-family:var(--mono);font-size:9px;letter-spacing:2px;color:var(--dim);
+  display:flex;align-items:center;gap:7px;margin-bottom:4px;}
+.rdot{width:7px;height:7px;border-radius:50%;flex-shrink:0;}
+.rdot-p{background:#4a9fd8;box-shadow:0 0 5px #4a9fd8;}
+.rdot-t{background:#1a6bc2;box-shadow:0 0 5px #1a6bc2;}
+.rbtns{display:flex;gap:5px;}
+.rbtn{flex:1;padding:5px 2px;font-family:var(--mono);font-size:8px;letter-spacing:1px;
+  border:1px solid var(--border);background:transparent;color:var(--dim);cursor:pointer;transition:all .2s;border-radius:2px;text-align:center;}
+.rbtn.on-n{border-color:#4a9fd8;color:#4a9fd8;background:rgba(74,159,216,.08);}
+.rbtn.on-s{border-color:#8a7050;color:#8a7050;background:rgba(138,112,80,.08);}
+.rbtn.on-d{border-color:#ff4b2b;color:#ff4b2b;background:rgba(255,75,43,.12);animation:fb .7s infinite alternate;}
+@keyframes fb{from{box-shadow:none}to{box-shadow:0 0 10px rgba(255,75,43,.4)}}
+
+/* TOGGLES GENERALES */
+.toggles{padding:8px 14px;display:flex;flex-direction:column;gap:6px;}
+.tog-row{display:flex;justify-content:space-between;align-items:center;}
+.tog-label{font-family:var(--mono);font-size:9px;color:var(--dim);letter-spacing:1px;}
+.tog{position:relative;width:36px;height:18px;flex-shrink:0;}
+.tog input{opacity:0;width:0;height:0;}
+.tog-slider{position:absolute;inset:0;background:var(--border);border-radius:18px;cursor:pointer;transition:.3s;}
+.tog-slider:before{content:'';position:absolute;height:12px;width:12px;left:3px;bottom:3px;
+  background:var(--dim);border-radius:50%;transition:.3s;}
+input:checked+.tog-slider{background:var(--accent);}
+input:checked+.tog-slider:before{transform:translateX(18px);background:#000;}
+.tog-slider.danger{} input:checked+.tog-slider.danger{background:var(--accent2);}
+.tog-slider.gold{}  input:checked+.tog-slider.gold{background:var(--ven);}
+
+/* INDICADORES */
+.inds{padding:8px 14px;display:flex;flex-direction:column;gap:6px;}
+.irow{display:flex;justify-content:space-between;align-items:center;}
+.ilabel{font-family:var(--mono);font-size:9px;color:var(--dim);letter-spacing:1px;}
+.ibar{display:flex;gap:3px;}
+.iseg{width:14px;height:6px;border-radius:1px;background:var(--border);transition:background .5s;}
+.iseg.l{background:var(--low);box-shadow:0 0 4px var(--low);}
+.iseg.m{background:var(--med);box-shadow:0 0 4px var(--med);}
+.iseg.h{background:var(--high);box-shadow:0 0 4px var(--high);}
+.iseg.c{background:var(--crit);box-shadow:0 0 6px var(--crit);animation:flk .4s infinite alternate;}
+@keyframes flk{from{opacity:1}to{opacity:.5}}
+
+.legend{padding:8px 14px;display:flex;flex-direction:column;gap:4px;}
+.litem{display:flex;gap:7px;align-items:center;font-family:var(--mono);font-size:8px;color:var(--dim);}
+.lsw{width:9px;height:9px;border-radius:1px;flex-shrink:0;}
+.events{padding:6px 14px;display:flex;flex-direction:column;gap:4px;}
+.ev{font-family:var(--mono);font-size:8px;padding:3px 7px;border-radius:2px;
+  border-left:2px solid var(--accent2);background:rgba(255,75,43,.06);color:var(--text);letter-spacing:1px;}
+
+/* MAP */
+#mp{grid-area:mp;position:relative;overflow:hidden;background:#06090d;display:flex;flex-direction:column;}
+.tabs{display:flex;border-bottom:1px solid var(--border);background:var(--panel);flex-shrink:0;}
+.tab{padding:9px 16px;font-family:var(--mono);font-size:10px;letter-spacing:2px;color:var(--dim);
+  cursor:pointer;border-right:1px solid var(--border);transition:all .2s;
+  background:transparent;border-top:none;border-left:none;border-bottom:none;}
+.tab.on{color:var(--accent);background:rgba(0,229,255,.05);}
+.map-wrap{flex:1;position:relative;overflow:hidden;contain:layout style;}
+
+/* CAPAS DE IMAGEN */
+.ml{position:absolute;inset:0;width:100%;height:100%;
+  object-fit:contain;object-position:center center;
+  transition:opacity .45s ease;pointer-events:none;}
+
+/* IDs y z-index de capas */
+#l-base    {opacity:.62;z-index:1;}
+/* Ríos */
+#l-p-n     {opacity:1; z-index:2;}
+#l-p-s     {opacity:0; z-index:2;}
+#l-p-d     {opacity:0; z-index:2; transition:opacity .5s;}
+#l-t-n     {opacity:1; z-index:3;}
+#l-t-s     {opacity:0; z-index:3;}
+#l-t-d     {opacity:0; z-index:3; transition:opacity .5s;}
+/* Capas de desborde (PNG) — encima de ríos normales */
+#l-p-flood {opacity:0; z-index:3; transition:opacity .8s ease;}
+#l-t-flood {opacity:0; z-index:4; transition:opacity .8s ease;}
+
+/* Vías principales */
+#l-anillo  {opacity:.9; z-index:4;}
+#l-demetrio{opacity:.85;z-index:4;}
+/* Vías secundarias */
+#l-libert  {opacity:.75;z-index:5;}
+#l-urena   {opacity:.85;z-index:5;}
+/* Jardín Plaza */
+#l-jardin  {opacity:1; z-index:6;transition:opacity .6s ease;}
+/* Trochas (ocultas por defecto) */
+#l-tr1     {opacity:0; z-index:7;transition:opacity .5s ease;}
+#l-tr2     {opacity:0; z-index:7;transition:opacity .5s ease;}
+#l-tr3     {opacity:0; z-index:7;transition:opacity .5s ease;}
+
+/* Yukpas */
+#l-yukpas  {opacity:0; z-index:8;transition:opacity .5s ease, transform 1.5s ease;}
+#l-yukpas.active {
+  opacity:1;
+}
+#l-yukpas.displaced {
+  transform: translate(-120px, -15px);
+}
+
+/* Río contaminado — aparece progresivamente en 4s */
+#l-rio-contam {opacity:0; z-index:3; transition:opacity 4s ease-in;}
+
+/* Overlay foco de enfermedades — cada anillo aparece por separado */
+#disease-overlay {
+  position:absolute; inset:0; pointer-events:none; z-index:9;
+  opacity:0; transition:opacity .5s;
+}
+#disease-overlay.active {
+  opacity:1;
+}
+#disease-overlay.interactive { pointer-events:auto; }
+.disease-ring-group { opacity:0; transition:opacity 1.5s ease; }
+.disease-ring-group.draggable { cursor:grab; pointer-events:all; }
+.disease-ring-group.dragging { cursor:grabbing; }
+.map-wrap.foco-mode { cursor:crosshair !important; }
+.map-wrap.foco-mode * { cursor:crosshair !important; }
+#btn-add-foco.active { background:#b428dc88 !important; color:#fff !important; }
+
+/* Alerta de evento central */
+#event-overlay {
+  position:fixed; inset:0; z-index:99999; display:none;
+  background:rgba(0,0,0,0.7); align-items:center; justify-content:center;
+}
+#event-overlay.show { display:flex; }
+#event-card {
+  background:#1a1a2e; border:2px solid #ff4b2b; border-radius:12px;
+  padding:30px 40px; max-width:520px; text-align:center;
+  box-shadow:0 0 40px rgba(255,75,43,0.4);
+}
+#event-card h2 { color:#ff4b2b; font-family:'Share Tech Mono',monospace;
+  font-size:22px; margin:0 0 8px; letter-spacing:2px; }
+#event-card h3 { color:#e8b800; font-family:'Barlow',sans-serif;
+  font-size:15px; margin:0 0 14px; font-weight:400; }
+#event-card p { color:#ccc; font-family:'Barlow',sans-serif;
+  font-size:13px; line-height:1.6; margin:0 0 20px; }
+#event-card button { padding:8px 28px; font-size:12px;
+  font-family:'Barlow',sans-serif; background:#ff4b2b; color:#fff;
+  border:none; border-radius:6px; cursor:pointer; letter-spacing:1px;
+  text-transform:uppercase; }
+
+/* SVG OVERLAY — flujos animados */
+#ov{position:absolute;inset:0;width:100%;height:100%;z-index:20;pointer-events:none;}
+
+/* Flujos de tráfico */
+.fv{fill:none;stroke-linecap:round;stroke-dasharray:14 8;animation:fd 0.9s linear infinite;}
+.fv-slow{fill:none;stroke-linecap:round;stroke-dasharray:10 12;animation:fd 1.8s linear infinite;}
+.fv-rev{fill:none;stroke-linecap:round;stroke-dasharray:14 8;animation:fd-r 0.9s linear infinite;}
+/* Flujos peatonales */
+.fp{fill:none;stroke-linecap:round;stroke-dasharray:6 8;animation:fd 1.4s linear infinite;}
+/* Trochas */
+.ft{fill:none;stroke-linecap:round;stroke-dasharray:5 10;animation:fd 2s linear infinite;}
+@keyframes fd  {to{stroke-dashoffset:-44}}
+@keyframes fd-r{to{stroke-dashoffset:44}}
+
+/* Flujo poblacional frontera */
+/* Flujo poblacional — motor JS waypoints v8 */
+/* pop-icons rendered on canvas */
+.pop-col{fill:#00bfff;stroke:#005f7f;stroke-width:0.8;}
+.pop-ven{fill:#ffcf00;stroke:#b38f00;stroke-width:0.8;}
+.pop-yuk{fill:#a86767;stroke:#6b3a3a;stroke-width:0.8;}
+.pop-ext{fill:#b44dff;stroke:#7a2db8;stroke-width:0.8;}
+
+/* Nodos */
+.np{animation:np 2s ease-in-out infinite;}
+.np-f{animation:np .85s ease-in-out infinite;}
+@keyframes np{0%,100%{opacity:1}50%{opacity:.2}}
+
+/* RIGHT PANEL */
+#rp{grid-area:rp;background:var(--panel);border-left:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden;}
+.rp-h{padding:10px 14px;border-bottom:1px solid var(--border);font-family:var(--mono);font-size:9px;color:var(--dim);letter-spacing:2px;flex-shrink:0;}
+#msgs{flex:1;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:7px;
+  scrollbar-width:thin;scrollbar-color:var(--border) transparent;}
+.msg{font-size:12px;line-height:1.5;padding:8px 10px;border-radius:2px;border-left:2px solid var(--border);}
+.msg-sys{border-left-color:var(--accent);background:rgba(0,229,255,.04);font-family:var(--mono);font-size:9px;color:var(--accent);letter-spacing:1px;}
+.msg-sim{border-left-color:var(--dim);color:var(--text);}
+.msg-usr{border-left-color:var(--accent2);background:rgba(255,75,43,.05);color:var(--text);font-size:11px;}
+.tm{color:var(--col);font-weight:700;font-size:10px;}
+.tmi{color:var(--ven);font-weight:700;font-size:10px;}
+.ti{color:var(--accent);font-weight:600;font-size:10px;}
+.tc{color:var(--accent2);font-weight:700;font-size:11px;}
+.up{color:#00c27a;}.dn{color:#ff4b2b;}
+.lc{color:var(--crit);font-weight:700;}.lh{color:var(--high);}.lm{color:var(--med);}.ll{color:var(--low);}
+.inp-row{display:flex;gap:7px;padding:10px;border-top:1px solid var(--border);flex-shrink:0;align-items:flex-end;}
+#inp{flex:1;background:rgba(255,255,255,.04);border:1px solid var(--border);color:var(--text);
+  font-family:var(--body);font-size:12px;padding:7px 10px;border-radius:2px;resize:none;outline:none;
+  transition:border .2s;min-height:36px;max-height:80px;}
+#inp:focus{border-color:var(--accent);}
+#inp::placeholder{color:var(--dim);}
+#sbtn{background:var(--accent);border:none;color:#000;font-family:var(--mono);font-size:10px;
+  letter-spacing:2px;padding:7px 12px;cursor:pointer;border-radius:2px;height:36px;}
+#sbtn:hover{box-shadow:0 0 14px rgba(0,229,255,.4);}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="h-title">SIMULADOR FRONTERA</div>
+  <div class="h-flags">
+    <span class="pill pill-col">COLOMBIA</span>
+    <span style="color:var(--dim);font-size:16px;">⟷</span>
+    <span class="pill pill-ven">VENEZUELA</span>
+  </div>
+  <div class="h-status">
+    <span><span class="dot"></span>ACTIVO</span>
+    <span id="h-time">07:00</span>
+    <span id="h-day">DÍA LABORAL</span>
+  </div>
+</header>
+
+<aside id="lp">
+  <div class="sec">// tiempo</div>
+  <div class="time-wrap">
+    <div class="time-big" id="td">07:00</div>
+    <div class="time-ctx" id="tc">MAÑANA — APERTURA FRONTERA</div>
+  </div>
+  <div class="slider-wrap">
+    <input type="range" id="sl" min="0" max="23" value="7" oninput="setHour(+this.value)"/>
+    <div class="marks"><span>00</span><span>06</span><span>12</span><span>18</span><span>23</span></div>
+  </div>
+  <div class="day-row">
+    <button class="dbtn on" id="bl" onclick="setDay('laboral')">LABORAL</button>
+    <button class="dbtn"    id="bf" onclick="setDay('finde')">FIN SEM.</button>
+  </div>
+
+  <div class="sec">// ríos</div>
+  <div class="rivers">
+    <div>
+      <div class="river-name"><span class="rdot rdot-p"></span>RÍO PAMPLONITA</div>
+      <div class="rbtns">
+        <button class="rbtn on-n" id="p-n" onclick="setRiver('p','n',this)">NORMAL</button>
+        <button class="rbtn"      id="p-s" onclick="setRiver('p','s',this)">SECO</button>
+        <button class="rbtn"      id="p-d" onclick="setRiver('p','d',this)">DESBORDADO</button>
+      </div>
+    </div>
+    <div>
+      <div class="river-name"><span class="rdot rdot-t"></span>RÍO TÁCHIRA</div>
+      <div class="rbtns">
+        <button class="rbtn on-n" id="t-n" onclick="setRiver('t','n',this)">NORMAL</button>
+        <button class="rbtn"      id="t-s" onclick="setRiver('t','s',this)">SECO</button>
+        <button class="rbtn"      id="t-d" onclick="setRiver('t','d',this)">DESBORDADO</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="sec">// capas activas</div>
+  <div class="toggles">
+    <div class="tog-row">
+      <span class="tog-label">FRONTERA LEGAL (VÍA UREÑA)</span>
+      <label class="tog"><input type="checkbox" id="tog-frontera" checked onchange="toggleFrontera()"><span class="tog-slider"></span></label>
+    </div>
+    <div class="tog-row">
+      <span class="tog-label">JARDÍN PLAZA</span>
+      <label class="tog"><input type="checkbox" id="tog-jardin" checked onchange="toggleJardin()"><span class="tog-slider gold"></span></label>
+    </div>
+    <div class="tog-row">
+      <span class="tog-label">TROCHA 1 (NORTE)</span>
+      <label class="tog"><input type="checkbox" id="tog-tr1" onchange="toggleTrocha(1)"><span class="tog-slider danger"></span></label>
+    </div>
+    <div class="tog-row">
+      <span class="tog-label">TROCHA 2 (CENTRO)</span>
+      <label class="tog"><input type="checkbox" id="tog-tr2" onchange="toggleTrocha(2)"><span class="tog-slider danger"></span></label>
+    </div>
+    <div class="tog-row">
+      <span class="tog-label">TROCHA 3 (SUR)</span>
+      <label class="tog"><input type="checkbox" id="tog-tr3" onchange="toggleTrocha(3)"><span class="tog-slider danger"></span></label>
+    </div>
+    <div class="tog-row">
+      <span class="tog-label">YUKPAS</span>
+      <label class="tog"><input type="checkbox" id="tog-yukpas" onchange="toggleYukpas()"><span class="tog-slider danger"></span></label>
+    </div>
+    <div class="tog-row" style="margin-top:2px;display:flex;gap:4px;justify-content:space-between;">
+      <button id="btn-add-foco" onclick="_enterFocoMode()" style="width:48%;padding:4px 6px;font-size:10px;font-family:'Barlow',sans-serif;background:#b428dc33;color:#b428dc;border:1px solid #b428dc55;border-radius:4px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;">+ FOCO</button>
+      <button id="btn-ayuda-sanit" onclick="_ayudaSanitaria()" style="width:48%;padding:4px 6px;font-size:10px;font-family:'Barlow',sans-serif;background:#00cc6633;color:#00cc66;border:1px solid #00cc6655;border-radius:4px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;">🏥 AYUDA</button>
+    </div>
+    <div class="tog-row">
+      <span class="tog-label">VÍA INTERIOR</span>
+      <label class="tog"><input type="checkbox" id="tog-via-interior" checked onchange="toggleViaInterior()"><span class="tog-slider"></span></label>
+    </div>
+    <div class="tog-row">
+      <span class="tog-label">VÍA BOCONÓ</span>
+      <label class="tog"><input type="checkbox" id="tog-via-bocono" checked onchange="toggleViaBocono()"><span class="tog-slider"></span></label>
+    </div>
+    <div class="tog-row">
+      <span class="tog-label">VÍA LA GAZAPA</span>
+      <label class="tog"><input type="checkbox" id="tog-via-gazapa" checked onchange="toggleViaGazapa()"><span class="tog-slider"></span></label>
+    </div>
+  </div>
+
+  <div class="sec">// indicadores micro</div>
+  <div class="inds">
+    <div class="irow"><span class="ilabel">FLUJO PERSONAS</span><div class="ibar" id="i-fp"></div></div>
+    <div class="irow"><span class="ilabel">ACT. ECONÓMICA</span><div class="ibar" id="i-ec"></div></div>
+    <div class="irow"><span class="ilabel">TRÁFICO VIAL</span> <div class="ibar" id="i-tv"></div></div>
+    <div class="irow"><span class="ilabel">INSEGURIDAD</span>  <div class="ibar" id="i-in"></div></div>
+    <div class="irow"><span class="ilabel">AUTORIDADES</span>  <div class="ibar" id="i-au"></div></div>
+    <div class="irow"><span class="ilabel">SALUD PÚBLICA</span><div class="ibar" id="i-sp"></div></div>
+  </div>
+
+  <div class="sec">// eventos</div>
+  <div style="padding:0 8px 6px;display:flex;gap:4px;">
+    <button id="btn-evento" onclick="_triggerRandomEvent()" style="width:48%;padding:5px 6px;font-size:10px;font-family:'Barlow',sans-serif;background:#ff4b2b33;color:#ff4b2b;border:1px solid #ff4b2b55;border-radius:4px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;">⚡ EVENTO</button>
+    <button id="btn-stop-evento" onclick="_stopEvent()" style="width:48%;padding:5px 6px;font-size:10px;font-family:'Barlow',sans-serif;background:#ff990033;color:#ff9900;border:1px solid #ff990055;border-radius:4px;cursor:pointer;letter-spacing:0.5px;text-transform:uppercase;">⏹ DETENER</button>
+  </div>
+  <div class="events" id="events">
+    <div class="ev">FRONTERA OPERATIVA</div>
+    <div class="ev">FLUJO COMERCIAL ACTIVO</div>
+  </div>
+</aside>
+
+<!-- MAP CENTER -->
+<main id="mp">
+  <div class="tabs">
+    <button class="tab on">🗺 MICRO — UREÑA / ESCOBAL</button>
+    <button class="tab">🌐 MACRO — PRÓXIMAMENTE</button>
+  </div>
+  <div class="map-wrap">
+
+    <!-- CAPA 1: BASE -->
+    <img id="l-base"     class="ml" src="BASE.png" alt=""/>
+
+    <!-- CAPA 2: RÍOS -->
+    <img id="l-p-n"      class="ml" src="rio-pamplonita-normal.png" alt=""/>
+    <img id="l-p-s"      class="ml" src="rio-pamplonita-seco.png"   alt=""/>
+    <img id="l-p-d"      class="ml" src="rio-pamplonita-normal.png" alt=""/>
+    <img id="l-t-n"      class="ml" src="rio-tachira-normal.png"    alt=""/>
+    <img id="l-t-s"      class="ml" src="rio-tachira-seco.png"      alt=""/>
+    <img id="l-t-d"      class="ml" src="rio-tachira-normal.png"    alt=""/>
+
+    <!-- CAPAS DE DESBORDE (PNG hechas a mano) -->
+    <img id="l-p-flood"  class="ml" src="PAMPLONITA_DESBORDADO.png" alt="" onerror="console.error('NO CARGA: PAMPLONITA_DESBORDADO.png')"/>
+    <img id="l-t-flood"  class="ml" src="TACHIRA_DESBORDADO.png"    alt="" onerror="console.error('NO CARGA: TACHIRA_DESBORDADO.png')"/>
+
+    <!-- CAPA 3: VÍAS PRINCIPALES -->
+    <img id="l-anillo"   class="ml" src="anillo-vial-oriental.png"    alt=""/>
+    <img id="l-demetrio" class="ml" src="demetrio+gazapa+av-rio.png"  alt=""/>
+
+    <!-- CAPA 4: VÍAS SECUNDARIAS -->
+    <img id="l-libert"   class="ml" src="av-liebrtadores.png"  alt=""/>
+    <img id="l-urena"    class="ml" src="puente-via-ureña.png" alt=""/>
+
+    <!-- CAPA 5: JARDÍN PLAZA -->
+    <img id="l-jardin"   class="ml" src="jardin-plaza.png" alt=""/>
+
+    <!-- CAPA 6: TROCHAS (ocultas por defecto) -->
+    <img id="l-tr1"      class="ml" src="trocha1.png" alt=""/>
+    <img id="l-tr2"      class="ml" src="trocha2.png" alt=""/>
+    <img id="l-tr3"      class="ml" src="trocha3.png" alt=""/>
+
+    <!-- CAPA 8: YUKPAS -->
+    <img id="l-yukpas"   class="ml" src="YUKPAS.png" alt=""/>
+
+    <!-- CAPA: RÍO CONTAMINADO (reacción a Yukpas) -->
+    <img id="l-rio-contam" class="ml" src="RIO-TACHIRA-CONTAMINADO.png" alt=""/>
+
+    <!-- OVERLAY FOCO DE ENFERMEDADES (Yukpas) — grupo 1 fijo, 2-4 rotan -->
+    <div id="disease-overlay">
+      <svg id="disease-svg" width="100%" height="100%" viewBox="0 0 1919 1056" preserveAspectRatio="xMidYMid meet" style="position:absolute;inset:0;">
+        <defs>
+          <style>
+            .disease-ring { fill:none; stroke-linecap:round; }
+            .disease-ring-group { opacity:0; transition:opacity 1.5s ease; }
+          </style>
+        </defs>
+        <!-- Anillo 1: Escobal — SIEMPRE junto al ícono Yukpa (fijo) -->
+        <g id="disease-group-1" class="disease-ring-group">
+          <circle class="disease-ring" cx="1059" cy="369" r="45"
+            stroke="#b428dc" stroke-width="3.5" stroke-dasharray="10 5" opacity="1"/>
+          <circle class="disease-ring" cx="1059" cy="369" r="70"
+            stroke="#ff3c3c" stroke-width="3" stroke-dasharray="8 6" opacity="0.9"/>
+        </g>
+        <!-- Anillos 2-4: DINÁMICOS — rotan posiciones cada 8s -->
+        <g id="disease-group-2" class="disease-ring-group"></g>
+        <g id="disease-group-3" class="disease-ring-group"></g>
+        <g id="disease-group-4" class="disease-ring-group"></g>
+      </svg>
+    </div>
+
+    <!-- CAPA 7: SVG — flujos animados calibrados sobre imágenes reales -->
+    <svg id="ov" viewBox="0 0 1919 1056" preserveAspectRatio="xMidYMid meet">
+      <defs>
+        <filter id="glow"><feGaussianBlur stdDeviation="3" result="b"/>
+          <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+        <filter id="glow-lg"><feGaussianBlur stdDeviation="7" result="b"/>
+          <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+        <filter id="glow-red"><feGaussianBlur stdDeviation="5" result="b"/>
+          <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+        <!-- Marcador de flecha para flujos -->
+        <marker id="arr" markerWidth="6" markerHeight="6" refX="3" refY="3" orient="auto">
+          <path d="M0,0 L6,3 L0,6 Z" fill="#ff6b8a" opacity=".7"/>
+        </marker>
+        <!-- Yukpa mini: silueta cabeza perfil derecha -->
+        <symbol id="ico-yuk" viewBox="-9 -11 18 22">
+          <circle cx="0" cy="-3" r="6" class="pop-yuk"/>
+          <ellipse cx="0" cy="8" rx="5" ry="4" class="pop-yuk"/>
+          <circle cx="5" cy="-3" r="2.5" class="pop-yuk"/>
+        </symbol>
+      </defs>
+
+      <!-- ══ LABELS PAÍS ══ -->
+      <text x="340" y="42" font-family="'Share Tech Mono',monospace" font-size="16"
+        fill="#00c27a" letter-spacing="6" opacity=".9" font-weight="bold">COLOMBIA</text>
+      <text x="1100" y="42" font-family="'Share Tech Mono',monospace" font-size="16"
+        fill="#e8b800" letter-spacing="6" opacity=".9" font-weight="bold">VENEZUELA</text>
+
+      <!-- Línea divisoria imaginaria (zona fronteriza) -->
+      <line x1="970" y1="0" x2="970" y2="1056" stroke="#00e5ff" stroke-width="0.5"
+        stroke-dasharray="8 14" opacity=".12"/>
+
+      <!-- Label río Pamplonita — corre por la izquierda verticalmente -->
+      <text transform="translate(145,540) rotate(-90)"
+        font-family="'Share Tech Mono',monospace" font-size="18" fill="#000" letter-spacing="3" opacity=".85" font-weight="bold">RÍO PAMPLONITA</text>
+
+      <!-- ════════════════════════════════════════════
+           ANILLO VIAL ORIENTAL (rojo/rosa)
+           Imagen: diagonal desde esquina superior-derecha (~620,0)
+           → glorieta central (~755,435) → continúa al sur (~790,900)
+           Con pequeña rotonda visible en (~755,435)
+      ════════════════════════════════════════════ -->
+
+
+
+      <!-- ════════════════════════════════════════════
+           VÍA UREÑA / PUENTE SIMÓN BOLÍVAR (amarillo)
+           Imagen: entra por borde derecho horizontal (~1919,220)
+           curva suave → (~1250,225) FRONTERA → (~970,360) puente → (~755,435) glorieta
+      ════════════════════════════════════════════ -->
+      <!-- Tramo Venezuela → Puente (tramo recto horizontal) -->
+      <path id="fv-urena-ven-path" d="M 1919 283 L 1447 300 Q 1300 318 1200 421 Q 1100 490 1050 512 Q 1020 535 1024 560" fill="none" stroke="#666" stroke-width="2.5" opacity=".55" stroke-dasharray="12 6"/>
+      <!-- Tramo Puente → Colombia -->
+      <path id="fv-urena-col-path" d="M 1447 300 Q 1300 318 1200 421 Q 1100 490 1050 512 Q 1020 535 1024 560" fill="none" stroke="none" opacity="0"/>
+
+      <!-- ═══ FLUJO POBLACIONAL FORMAL (frontera abierta, sin jardín) ═══ -->
+
+
+
+      <!-- ═══ FLUJO POBLACIONAL POR TROCHAS (frontera cerrada) ═══ -->
+
+
+
+
+
+
+      <!-- FRONTERA LEGAL — sobre la línea, entre puente y Escobal -->
+      <g id="node-frontera-legal">
+        <circle class="np-f" cx="1200" cy="421" r="20" fill="rgba(0,229,255,0.15)" stroke="#00e5ff" stroke-width="2.5" opacity=".85"/>
+        <circle cx="1200" cy="421" r="8" fill="#00e5ff" opacity="1"/>
+        <text x="1225" y="409" font-family="'Share Tech Mono',monospace" font-size="11"
+          fill="#00e5ff" opacity=".95" letter-spacing="1">FRONTERA LEGAL</text>
+        <text x="1225" y="424" font-family="'Share Tech Mono',monospace" font-size="9"
+          fill="#00e5ff" opacity=".6" letter-spacing="1">PASO FORMAL</text>
+      </g>
+      <!-- FRONTERA CERRADA (visible cuando frontera off) -->
+      <g id="node-frontera-cerrada" opacity="0">
+        <circle cx="1200" cy="421" r="24" fill="rgba(255,75,43,0.25)"/>
+        <circle cx="1200" cy="421" r="10" fill="#ff4b2b"/>
+        <line x1="1182" y1="403" x2="1218" y2="439" stroke="#fff" stroke-width="3.5"/>
+        <line x1="1218" y1="403" x2="1182" y2="439" stroke="#fff" stroke-width="3.5"/>
+        <text x="1227" y="409" font-family="'Share Tech Mono',monospace" font-size="11"
+          fill="#ff4b2b" opacity=".95" letter-spacing="1">FRONTERA CERRADA</text>
+        <text x="1227" y="424" font-family="'Share Tech Mono',monospace" font-size="9"
+          fill="#ff4b2b" opacity=".7" letter-spacing="1">PASO BLOQUEADO</text>
+      </g>
+
+
+      <!-- ════════════════════════════════════════════
+           TROCHAS ILEGALES — calibradas sobre imágenes reales (1919×1056)
+           T1: (790,285) → arco convexo arriba → (1145,162)
+           T2: (845,295) → curva diagonal directa → (1105,148)
+           T3: (955,465) → casi horizontal con leve zigzag → (1182,355)
+      ════════════════════════════════════════════ -->
+
+      <!-- ft1 path removed — PNG layer only -->
+      <circle id="nd-tr1" cx="1219" cy="190" r="7" fill="#ff4b2b" opacity="0"/>
+      <text id="lbl-tr1" x="1145" cy="190" x="1145" y="175" font-family="'Share Tech Mono',monospace"
+        font-size="9" fill="#ff4b2b" opacity="0" letter-spacing="1">⚠ TROCHA 1 — NORTE</text>
+
+      <!-- Trocha 2 — Centro: curva suave diagonal, más directa -->
+      
+      <circle id="nd-tr2" cx="1252" cy="249" r="7" fill="#ff4b2b" opacity="0"/>
+      <text id="lbl-tr2" x="1170" y="235" font-family="'Share Tech Mono',monospace"
+        font-size="9" fill="#ff4b2b" opacity="0" letter-spacing="1">⚠ TROCHA 2 — CENTRO</text>
+
+      <!-- Trocha 3 — Sur: casi horizontal, leve subida con zigzag -->
+      
+      <circle id="nd-tr3" cx="1396" cy="552" r="7" fill="#ff4b2b" opacity="0"/>
+      <text id="lbl-tr3" x="1310" y="538" font-family="'Share Tech Mono',monospace"
+        font-size="9" fill="#ff4b2b" opacity="0" letter-spacing="1">⚠ TROCHA 3 — SUR</text>
+
+      <!-- ════════════════════════════════════════════
+           ZONAS DE CALOR / ACTIVIDAD (dinámicas)
+      ════════════════════════════════════════════ -->
+      <!-- Zona inseguridad nocturna (franja fronteriza) -->
+      <ellipse id="z-ins" cx="880" cy="380" rx="150" ry="90"
+        fill="#ff1a1a" opacity="0"/>
+
+      <!-- Leyenda flujo poblacional -->
+      <!-- ═══ JARDÍN PLAZA — NODO + FLUJOS POBLACIONALES ═══ -->
+      <!-- Nodo Jardín Plaza (discreto) -->
+      <g id="node-jardin" opacity="1">
+        <circle cx="380" cy="215" r="14" fill="rgba(232,184,0,0.12)" stroke="#e8b800" stroke-width="1.5" opacity=".7"/>
+        <circle cx="380" cy="215" r="5" fill="#e8b800" opacity=".8"/>
+        <text x="398" y="210" font-family="'Share Tech Mono',monospace" font-size="9"
+          fill="#e8b800" opacity=".7" letter-spacing="1">JARDÍN PLAZA</text>
+      </g>
+
+      <!-- fp-jardin-a: Venezuela → Frontera → rotonda → Jardín(380,215) -->
+
+      <!-- fp-jardin-ven: Jardín(380,215) → rotonda → Frontera → Venezuela -->
+
+
+      <!-- ═══ FLUJO BOCONÓ ═══ -->
+      <!-- VÍA BOCONÓ CERRADA -->
+      <g id="node-bocono-cerrada" opacity="0">
+        <circle cx="1055" cy="660" r="18" fill="rgba(255,75,43,0.25)"/>
+        <circle cx="1055" cy="660" r="8" fill="#ff4b2b"/>
+        <line x1="1041" y1="646" x2="1069" y2="674" stroke="#fff" stroke-width="3"/>
+        <line x1="1069" y1="646" x2="1041" y2="674" stroke="#fff" stroke-width="3"/>
+        <text x="1076" y="655" font-family="'Share Tech Mono',monospace" font-size="10"
+          fill="#ff4b2b" opacity=".95" letter-spacing="1">VÍA BOCONÓ</text>
+        <text x="1076" y="668" font-family="'Share Tech Mono',monospace" font-size="8"
+          fill="#ff4b2b" opacity=".7" letter-spacing="1">CERRADA</text>
+      </g>
+      <!-- VÍA INTERIOR CERRADA -->
+      <g id="node-interior-cerrada" opacity="0">
+        <circle cx="834" cy="752" r="18" fill="rgba(255,75,43,0.25)"/>
+        <circle cx="834" cy="752" r="8" fill="#ff4b2b"/>
+        <line x1="820" y1="738" x2="848" y2="766" stroke="#fff" stroke-width="3"/>
+        <line x1="848" y1="738" x2="820" y2="766" stroke="#fff" stroke-width="3"/>
+        <text x="855" y="747" font-family="'Share Tech Mono',monospace" font-size="10"
+          fill="#ff4b2b" opacity=".95" letter-spacing="1">VÍA INTERIOR</text>
+        <text x="855" y="760" font-family="'Share Tech Mono',monospace" font-size="8"
+          fill="#ff4b2b" opacity=".7" letter-spacing="1">CERRADA</text>
+      </g>
+
+      <!-- fp-bocono-a: Venezuela → Frontera → rotonda → Boconó -->
+
+      <!-- fp-bocono-ven: Boconó → rotonda → Frontera → Venezuela -->
+
+      <!-- ═══ FLUJO INTERIOR ═══ -->
+
+      <!-- VÍA GAZAPA CERRADA -->
+      <g id="node-gazapa-cerrada" opacity="0">
+        <circle cx="643" cy="548" r="18" fill="rgba(255,75,43,0.25)"/>
+        <circle cx="643" cy="548" r="8" fill="#ff4b2b"/>
+        <line x1="629" y1="534" x2="657" y2="562" stroke="#fff" stroke-width="3"/>
+        <line x1="657" y1="534" x2="629" y2="562" stroke="#fff" stroke-width="3"/>
+        <text x="664" y="543" font-family="'Share Tech Mono',monospace" font-size="10"
+          fill="#ff4b2b" opacity=".95" letter-spacing="1">VÍA LA GAZAPA</text>
+        <text x="664" y="556" font-family="'Share Tech Mono',monospace" font-size="8"
+          fill="#ff4b2b" opacity=".7" letter-spacing="1">CERRADA</text>
+      </g>
+
+      <g id="legend-pop" transform="translate(1654,10) scale(2)" opacity=".85">
+        <rect x="-5" y="-14" width="135" height="88" rx="4" fill="rgba(0,0,0,0.6)" stroke="#e8b800" stroke-width="0.8"/>
+        <circle cx="8" cy="0" r="4" class="pop-col"/>
+        <text x="18" y="4" font-family="'Barlow',sans-serif" font-size="9" fill="#00bfff" letter-spacing="0.5">COLOMBIANOS</text>
+        <polygon points="8,15 12,22 4,22" class="pop-ven"/>
+        <text x="18" y="21" font-family="'Barlow',sans-serif" font-size="9" fill="#ffcf00" letter-spacing="0.5">VENEZOLANOS</text>
+        <polygon points="8,31 13,37 8,43 3,37" class="pop-ext"/>
+        <text x="18" y="39" font-family="'Barlow',sans-serif" font-size="9" fill="#b44dff" letter-spacing="0.5">EXTRANJEROS</text>
+        <circle cx="8" cy="52" r="4" class="pop-yuk"/>
+        <text x="18" y="55" font-family="'Barlow',sans-serif" font-size="9" fill="#a86767" letter-spacing="0.5">YUKPAS</text>
+        <line x1="2" y1="62" x2="126" y2="62" stroke="#444" stroke-width="0.5"/>
+        <circle cx="8" cy="70" r="4" fill="none" stroke="#66ff66" stroke-width="1.2"/>
+        <text id="sick-pct-text" x="18" y="73" font-family="'Barlow',sans-serif" font-size="9" fill="#66ff66" letter-spacing="0.5">ENFERMOS: 0%</text>
+      </g>
+
+    </svg>
+    <canvas id="pop-canvas" style="position:absolute;inset:0;width:100%;height:100%;z-index:21;pointer-events:none;"></canvas>
+  </div>
+</main>
+
+<!-- RIGHT PANEL -->
+<section id="rp">
+  <div class="rp-h">// MOTOR DE SIMULACIÓN</div>
+  <div id="msgs">
+    <div class="msg msg-sys">SISTEMA INICIALIZADO · 07:00 · LABORAL</div>
+    <div class="msg msg-sys">RÍOS NORMALES · FRONTERA ABIERTA · JARDÍN PLAZA ACTIVO</div>
+  </div>
+  <div class="inp-row">
+    <textarea id="inp" placeholder="Introduce un cambio..." rows="1"
+      onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendMsg()}"></textarea>
+    <button id="sbtn" onclick="sendMsg()">ENVIAR</button>
+  </div>
+</section>
+
+<script>
+/* ═══════════════════════ ESTADO ═══════════════════════ */
+const S = {
+  hour: 7, day: 'laboral',
+  rivers: { p:'n', t:'n' },
+  frontera: true,   // true=abierta, false=cerrada
+  jardin: true,     // true=activo
+  trochas: { 1:false, 2:false, 3:false },
+  yukpas: false,
+  viaInterior: true,  // true=abierta
+  viaBocono: true,    // true=abierta
+  viaGazapa: true,    // true=abierta
+  ind: { fp:'alto', ec:'medio', tv:'alto', ins:'bajo', au:'medio', sp:'bajo' },
+  events: ['FRONTERA OPERATIVA','FLUJO COMERCIAL ACTIVO']
+};
+
+/* ═══ DRAIN: IDs y timers (declarados temprano para hoisting) ═══ */
+const DRAIN_GROUPS = new Set([
+  'fv-urena-ven','fv-urena-col',
+  'fp-jardin-a','fp-jardin-ven',
+  'fp-bocono-a','fp-bocono-ven',
+  'fp-local-jb','fp-local-bj',
+  'fp-interior-a','fp-interior-ven',
+  'fp-local-ji','fp-local-ij','fp-local-bi','fp-local-ib',
+  'fp-gazapa-a','fp-gazapa-ven','fp-local-gj','fp-local-jg',
+  'fv-trocha1-pop','fv-trocha2-pop','fv-trocha3-pop',
+  'fv-yukpa-formal','fv-yukpa-trocha1','fv-yukpa-trocha2','fv-yukpa-trocha3',
+  'fv-contra-trocha1','fv-contra-trocha2','fv-contra-trocha3'
+]);
+window._drainTimers = {};
+
+const CTX = [
+  'MADRUGADA — ACTIVIDAD MÍNIMA','MADRUGADA — SILENCIO URBANO',
+  'MADRUGADA — SILENCIO URBANO','MADRUGADA — INICIO MOVIMIENTO',
+  'MADRUGADA — INICIO MOVIMIENTO','AMANECER — APERTURA TEMPRANA',
+  'AMANECER — PRIMEROS FLUJOS','MAÑANA — APERTURA FRONTERA',
+  'MAÑANA — FLUJO COMERCIAL','MAÑANA — ACTIVIDAD SOSTENIDA',
+  'MAÑANA — PICO COMERCIAL','MAÑANA — MÁXIMO FLUJO',
+  'MEDIODÍA — PICO TOTAL','TARDE — FLUJO SOSTENIDO',
+  'TARDE — COMERCIO ACTIVO','TARDE — FLUJO MODERADO',
+  'TARDE — DECLIVE GRADUAL','ATARDECER — CIERRE FRONTERA',
+  'NOCHE — TRANSICIÓN','NOCHE — ECONOMÍA NOCTURNA',
+  'NOCHE — FLUJO REDUCIDO','NOCHE — ACTIVIDAD BAJA',
+  'NOCHE — TROCHAS ACTIVAS','MADRUGADA — MOVIMIENTO INFORMAL'
+];
+
+function fh(h){ return String(h).padStart(2,'0')+':00'; }
+
+function setHour(h){
+  onManualInteraction();
+  S.hour = h;
+  document.getElementById('td').textContent = fh(h);
+  document.getElementById('tc').textContent = CTX[h];
+  document.getElementById('h-time').textContent = fh(h);
+  updateMap();
+}
+
+function setDay(d){
+  onManualInteraction();
+  S.day = d;
+  document.getElementById('bl').classList.toggle('on', d==='laboral');
+  document.getElementById('bf').classList.toggle('on', d==='finde');
+  document.getElementById('h-day').textContent = d==='laboral'?'DÍA LABORAL':'FIN DE SEMANA';
+}
+
+/* ═══ RÍOS ═══ */
+function setRiver(r, st, btn){
+  if(!window._isAuto) onManualInteraction();
+  S.rivers[r] = st;
+  ['n','s','d'].forEach(x=>{ const b=document.getElementById(`${r}-${x}`); if(b) b.className='rbtn'; });
+  btn.className = `rbtn on-${st}`;
+  applyRivers();
+  // Impacto coherente en indicadores
+  recalcIndicators();
+  const rn = r==='p'?'PAMPLONITA':'TÁCHIRA';
+  const sl = {n:'NORMAL',s:'SECO',d:'DESBORDADO'}[st];
+  addEvent(`RÍO ${rn}: ${sl}`);
+  addMsg('sim', riverResponse(r, st), true);
+}
+
+function applyRivers(){
+  const {p,t} = S.rivers;
+  setOp('l-p-n', p==='n'?1:0); setOp('l-p-s', p==='s'?1:0); setOp('l-p-d', p==='d'?1:0);
+  setOp('l-t-n', t==='n'?1:0); setOp('l-t-s', t==='s'?1:0); setOp('l-t-d', t==='d'?1:0);
+  // Flood PNG overlays
+  const _pf=document.getElementById('l-p-flood');
+  const _tf=document.getElementById('l-t-flood');
+  if(_pf) _pf.style.opacity = p==='d' ? '1' : '0';
+  if(_tf) _tf.style.opacity = t==='d' ? '1' : '0';
+  // Reacción: si Táchira se desborda y Yukpas activos → se desplazan lejos del río
+  if(t==='d' && S.yukpas){
+    const elY = document.getElementById('l-yukpas');
+    const g1 = document.getElementById('disease-group-1');
+    if(elY) elY.classList.add('displaced');
+    if(g1) g1.style.transform = 'translate(-160px, -15px)';
+    if(typeof displaceHomeYukpas==='function') displaceHomeYukpas(true);
+    addEvent('YUKPAS: DESPLAZADOS — río desbordado ⚠');
+    showToast('DESPLAZAMIENTO','Río desbordado — Yukpas se alejan de la ribera','danger',5000);
+    addMsg('sim', '[REACCIÓN] Comunidad Yukpa: DESPLAZAMIENTO POR INUNDACIÓN ⚠\n\n[MICRO] El río Táchira se ha desbordado. La comunidad Yukpa se desplaza a zonas más altas alejándose de la ribera. El foco de enfermedades se traslada con ellos — condiciones sanitarias empeoran por hacinamiento en nueva ubicación.\n\n[MACRO] Doble emergencia: inundación + crisis sanitaria desplazada. Presión sobre barrios receptores ↑↑.\n\nEco 1: Zona inundada paralizada ↓↓ | Eco 2: Nueva zona receptora bajo presión ↑.\nSoc 1: Yukpas en desplazamiento interno | Soc 2: Conflicto con residentes de zona receptora ↑.\nAmb: Contaminación se extiende a nueva zona ↑↑.', true);
+  }
+  // Si Táchira vuelve a normal y Yukpas estaban desplazados → vuelven
+  if(t==='n' && S.yukpas){
+    const elY = document.getElementById('l-yukpas');
+    const g1 = document.getElementById('disease-group-1');
+    if(elY) elY.classList.remove('displaced');
+    if(g1) g1.style.transform = '';
+    if(typeof displaceHomeYukpas==='function') displaceHomeYukpas(false);
+    showToast('RETORNO A LA RIBERA','Río normalizado — Yukpas regresan con el movimiento del río a su ribera','warn');
+    addEvent('YUKPAS: Regresan a la ribera del río');
+  }
+  // Siempre resetear displaced si no es desbordado
+  if(t!=='d' && typeof displaceHomeYukpas==='function') displaceHomeYukpas(false);
+  // Reacción: si Táchira se seca y Yukpas activos → emigran por falta de agua
+  if(t==='s' && S.yukpas){
+    // Contaminado desaparece rápido (no en 4s, en 0.8s)
+    const rio = document.getElementById('l-rio-contam');
+    if(rio){ rio.style.transition = 'opacity 0.8s ease'; rio.style.opacity = '0'; }
+    // Yukpas emigran tras 1.2s
+    setTimeout(()=>{
+      S.yukpas = false;
+      const tog = document.getElementById('tog-yukpas');
+      if(tog) tog.checked = false;
+      applyYukpas();
+      recalcIndicators();
+      addEvent('YUKPAS: EMIGRAN — río seco ⚠');
+      showToast('EMIGRACIÓN FORZADA','Río seco — Yukpas abandonan el Escobal','danger',5000);
+      setTimeout(()=>showToast('EMERGENCIA ESTABILIZADA','Yukpas se retiran — focos sanitarios se disipan','info',4500), 3000);
+      addMsg('sim', '[REACCIÓN] Comunidad Yukpa: EMIGRACIÓN FORZADA ⚠\n\n[MICRO] El río Táchira se ha secado. Sin acceso a agua, la comunidad Yukpa abandona el asentamiento del Escobal. Focos de enfermedad se disipan progresivamente.\n\n[MACRO] Presión sanitaria reducida. Comunidad Yukpa en desplazamiento — crisis humanitaria migratoria.\n\nEco 1: Zona Escobal se estabiliza ↑ | Eco 2: Costos de salud pública ↓.\nSoc 1: Yukpas en vulnerabilidad extrema por desplazamiento | Soc 2: Presión sobre otras zonas receptoras ↑.\nAmb: Foco sanitario desactivado. Río seco — ecosistema colapsado.', true);
+      // Restaurar transición normal del contaminado
+      if(rio) rio.style.transition = 'opacity 4s ease-in';
+    }, 1200);
+  }
+  applyFloodSlowdown();
+}
+
+// Río Táchira: desbordado → trochas 60% más lentas | seco → 20% más rápido, 20% más gente
+function applyFloodSlowdown(){
+  const st = S.rivers.t;
+  const flooded = st === 'd';
+  const dry = st === 's';
+  const altered = flooded || dry;
+  const speedMult = flooded ? 1.6 : dry ? 0.8 : 1;
+  const crossOnlyGroups = new Set([
+    'fv-yukpa-trocha1','fv-yukpa-trocha2','fv-yukpa-trocha3',
+    'fv-contra-trocha1','fv-contra-trocha2','fv-contra-trocha3'
+  ]);
+  const trochaGids = new Set(['fv-trocha1-pop','fv-trocha2-pop','fv-trocha3-pop',
+    'fv-yukpa-trocha1','fv-yukpa-trocha2','fv-yukpa-trocha3',
+    'fv-contra-trocha1','fv-contra-trocha2','fv-contra-trocha3']);
+  
+  if(window._wpEngine && window._wpEngine.ICONS){
+    window._wpEngine.ICONS.forEach(ic=>{
+      if(!trochaGids.has(ic.gid)) return;
+      if(altered){
+        // Speed: only cross-only groups
+        if(crossOnlyGroups.has(ic.gid)){
+          if(!ic._origDur) ic._origDur = ic.dur;
+          ic.dur = ic._origDur * speedMult;
+        }
+        // Visibility flags
+        if(ic.floodExtra) ic._visHidden = !flooded;
+        else if(ic.dryExtra) ic._visHidden = !dry;
+        else if(ic.floodHide) ic._visHidden = flooded;
+      } else {
+        if(ic._origDur){ ic.dur = ic._origDur; delete ic._origDur; }
+        if(ic.floodExtra || ic.dryExtra) ic._visHidden = true;
+        else if(ic.floodHide) ic._visHidden = false;
+      }
+    });
+  }
+  // Desbordado: máximo 2 trochas
+  if(flooded){
+    const activas = [1,2,3].filter(n=>S.trochas[n]);
+    if(activas.length > 2){
+      const cerrar = activas[activas.length - 1];
+      S.trochas[cerrar] = false;
+      const tog = document.getElementById('tog-tr'+cerrar);
+      if(tog) tog.checked = false;
+      applyTrocha(cerrar);
+      showToast('TROCHA '+cerrar+' BLOQUEADA','Río desbordado impide paso — máximo 2 trochas operativas','warn',5000);
+      addEvent('TROCHA '+cerrar+': BLOQUEADA por desbordamiento');
+    }
+  }
+}
+
+function riverResponse(r, st){
+  const rn = r==='p'?'Pamplonita':'Táchira';
+  if(st==='d') return `[CAMBIO] Río ${rn}: DESBORDADO ⚠\n\n[MICRO] Acceso comprometido. Zonas ribereñas inundadas. Trochas bloqueadas. Inseguridad ↑ por pérdida de control territorial.\n\n[MACRO] Alerta hídrica metropolitana. Vías colapsadas ↓. Desplazamientos preventivos ↑.\n\nEco 1: Comercio paralizado en ribera ↓↓ | Eco 2: Costos logísticos ↑ | Eco 3: Pérdidas materiales.\nSoc 1: Desplazados ↑ | Soc 2: Acceso a servicios bloqueado | Soc 3: Comunidades vulnerables.\nTer 1: Infraestructura dañada | Ter 2: Conectividad interrumpida.\nAmb: Contaminación hídrica ↑. Erosión de ribera.`;
+  if(st==='s') return `[CAMBIO] Río ${rn}: SECO ⚠\n\n[MICRO] Barrera natural desaparece. Paso libre en todo el cauce. Trochas se multiplican ↑↑. Inseguridad CRÍTICA — grupos controlan el nuevo espacio abierto.\n\n[MACRO] Control fronterizo debilitado. Contrabando masivo ↑↑. Tensión geopolítica ↑.\n\nEco 1: Economía informal CRÍTICA ↑↑ | Eco 2: Contrabando sin control | Eco 3: Comercio formal afectado ↓.\nSoc 1: Grupos armados disputan cauce | Soc 2: Migrantes en vulnerabilidad extrema | Soc 3: Sin protección legal.\nTer 1: Nuevo eje informal no planificado | Ter 2: Pérdida referente geográfico.\nAmb: Ecosistema ribereño en colapso.`;
+  return `[CAMBIO] Río ${rn}: NORMAL ✓\n\n[MICRO] Barrera hídrica restaurada. Control territorial normalizado. Inseguridad ↓. Trochas presionadas por caudal.\n\n[MACRO] Dinámica metropolitana estable. Flujos formales recuperados.\n\nEco 1: Comercio formal recuperado ↑ | Eco 2: Logística normalizada | Eco 3: Estabilidad de precios.\nSoc 1: Comunidades ribereñas seguras | Soc 2: Acceso a servicios restaurado | Soc 3: Tensión disminuye.\nTer 1: Conectividad restaurada | Ter 2: Referente fronterizo recuperado.\nAmb: Ecosistema ribereño estabilizado.`;
+}
+
+/* ═══ FRONTERA LEGAL ═══ */
+function toggleFrontera(){
+  if(!window._isAuto) onManualInteraction();
+  S.frontera = document.getElementById('tog-frontera').checked;
+  applyFrontera();
+  recalcIndicators();
+  addEvent(S.frontera ? 'FRONTERA: ABIERTA ✓' : '⚠ FRONTERA: CERRADA');
+  addMsg('sim', S.frontera ? fronteraAbierta() : fronteraCerrada(), true);
+
+  // Limpiar timers previos de frontera
+  if(window._frontTimers) window._frontTimers.forEach(t=>clearTimeout(t));
+  window._frontTimers = [];
+
+  if(!S.frontera){
+    // Frontera cerrada → trochas se encienden (primera INMEDIATA, resto progresivo)
+    const maxTrochas = S.rivers.t === 'd' ? 2 : 3;
+    const trochasAbrir = [1,2,3].slice(0, maxTrochas);
+    showToast('FRONTERA CERRADA','Paso formal bloqueado — presión sobre rutas ilegales','danger');
+    trochasAbrir.forEach((n,i)=>{
+      const delay = i === 0 ? 0 : 1500 * i; // Primera trocha: inmediata
+      const fn = ()=>{
+        if(!S.frontera){ // verificar que siga cerrada
+          S.trochas[n] = true;
+          const tog = document.getElementById(`tog-tr${n}`);
+          if(tog) tog.checked = true;
+          applyTrocha(n);
+          recalcIndicators();
+          addEvent(`⚠ TROCHA ${n}: ACTIVA (auto)`);
+          showToast('TROCHA '+n+' ACTIVA', ['Cruce norte se habilita por demanda','Zona media del cauce se abre','Acceso sur activado por presión migratoria'][n-1], 'warn');
+          // Yukpas + trochas 1 y 2 → alianza territorial
+          if(n === 2 && S.yukpas){
+            window._frontTimers.push(setTimeout(()=>{
+              if(!S.yukpas) return;
+              showToast('ALIANZA TERRITORIAL','Yukpas se asocian con grupos de trochas para subsistir — paso por su territorio','danger',6000);
+              addEvent('YUKPAS: Alianza con control de trochas ⚠');
+              addMsg('sim','[REACCIÓN] ALIANZA YUKPA–TROCHAS ⚠\n\n[MICRO] Con la frontera cerrada y las trochas 1 y 2 operativas, la comunidad Yukpa se asocia con los grupos que controlan el paso ilegal. Las trochas cruzan por su territorio — a cambio reciben recursos para subsistir.\n\n[MACRO] Red informal consolidada. Comunidad indígena atrapada en dinámica ilegal por necesidad. Control territorial se complejiza.\n\nEco 1: Yukpas reciben ingresos informales ↑ | Eco 2: Trochas más eficientes con apoyo local ↑.\nSoc 1: Yukpas vulnerables a coerción ↑ | Soc 2: Estigmatización de la comunidad ↑↑.\nAmb: Mayor tráfico en ribera — deterioro ambiental ↑.', true);
+            }, 1500));
+          }
+        }
+      };
+      if(delay === 0) fn(); else window._frontTimers.push(setTimeout(fn, delay));
+    });
+  } else {
+    // Frontera abierta → trochas se desactivan progresivamente
+    showToast('FRONTERA ABIERTA','Paso formal restaurado — presión sobre trochas disminuye','info');
+    [3,2,1].forEach((n,i)=>{
+      window._frontTimers.push(setTimeout(()=>{
+        if(S.frontera && S.trochas[n]){
+          S.trochas[n] = false;
+          const tog = document.getElementById(`tog-tr${n}`);
+          if(tog) tog.checked = false;
+          applyTrocha(n);
+          recalcIndicators();
+          addEvent(`TROCHA ${n}: CERRADA (auto)`);
+        }
+      }, 1000 * (i+1)));
+    });
+    // Limpiar contrabando si estaba activo
+    if(window._autoTimers.contrabando){clearTimeout(window._autoTimers.contrabando);window._autoTimers.contrabando=null;}
+    if(S.yukpas){
+      showToast('YUKPAS DESVINCULADOS','Frontera abierta — alianza con trochas se disuelve','info');
+      addEvent('YUKPAS: Desvinculados de trochas — frontera abierta');
+      // 50% probabilidad, si falló la anterior se fuerza
+      if(window._contrabandoMissed || Math.random() < 0.5){
+        window._contrabandoMissed = false;
+        setTimeout(()=>{ if(S.frontera && S.yukpas) fireContrabando(); }, 4800);
+      } else {
+        window._contrabandoMissed = true;
+      }
+    }
+  }
+}
+
+/* ═══ SISTEMA CENTRALIZADO DE EVENTOS AUTOMÁTICOS ═══ */
+window._autoTimers = { river:null, pamplonita:null, frontera:null, yukpa:null, contrabando:null };
+window._lastAutoEvent = { river:0, frontera:0 };
+const MIN_EVENT_GAP = 4200; // mínimo 3.5s entre río y frontera
+function clearAllAuto(){
+  Object.keys(window._autoTimers).forEach(k=>{
+    if(window._autoTimers[k]){ clearTimeout(window._autoTimers[k]); window._autoTimers[k]=null; }
+  });
+}
+function restartAutoEvents(){
+  clearAllAuto();
+  scheduleAutoRiver();
+  scheduleAutoPamplonita();
+  scheduleAutoFrontera();
+  scheduleAutoYukpa();
+}
+// --- RÍO TÁCHIRA: 23s normal, 15s si seco/desbordado ---
+window._tachiraTurnsSinceSeco = 0;
+function scheduleAutoRiver(){
+  if(window._autoTimers.river) clearTimeout(window._autoTimers.river);
+  const delay = (S.rivers.t === 'n') ? 27600 : 18000;
+  window._autoTimers.river = setTimeout(()=>{
+    const gap = Date.now() - (window._lastAutoEvent.frontera||0);
+    if(gap < MIN_EVENT_GAP){
+      window._autoTimers.river = setTimeout(()=>scheduleAutoRiver(), MIN_EVENT_GAP - gap + 500);
+      return;
+    }
+    try{
+    window._lastAutoEvent.river = Date.now();
+    let nE;
+    // Forzar seco cada 3 turnos sin pasar por seco
+    if(window._tachiraTurnsSinceSeco >= 3){
+      nE = 's';
+    } else {
+      const roll = Math.random();
+      if(roll < 0.5) nE = 'n';
+      else if(roll < 0.75) nE = 's';
+      else nE = 'd';
+      if(nE === S.rivers.t) nE = nE==='n' ? (Math.random()<0.5?'s':'d') : 'n';
+    }
+    // Actualizar contador
+    if(nE === 's'){ window._tachiraTurnsSinceSeco = 0; }
+    else { window._tachiraTurnsSinceSeco++; }
+    window._isAuto = true;
+    const btn = document.getElementById('t-'+nE);
+    if(btn) setRiver('t', nE, btn);
+    window._isAuto = false;
+    const nombres = {n:'NORMAL',s:'SECO',d:'DESBORDADO'};
+    showToast('EVENTO CLIMÁTICO','Río Táchira → '+nombres[nE],'warn');
+    }catch(e){ console.error('AutoRiver error:',e); }
+    scheduleAutoRiver();
+    scheduleAutoYukpa();
+  }, delay);
+}
+// --- RÍO PAMPLONITA: cada 35s ---
+function scheduleAutoPamplonita(){
+  if(window._autoTimers.pamplonita) clearTimeout(window._autoTimers.pamplonita);
+  const delay = (S.rivers.p === 'n') ? 42000 : 26400;
+  window._autoTimers.pamplonita = setTimeout(()=>{
+    const gap = Date.now() - (window._lastAutoEvent.frontera||0);
+    if(gap < MIN_EVENT_GAP){
+      window._autoTimers.pamplonita = setTimeout(()=>scheduleAutoPamplonita(), MIN_EVENT_GAP - gap + 500);
+      return;
+    }
+    try{
+    const roll = Math.random();
+    let nE;
+    if(roll < 0.5) nE = 'n';
+    else if(roll < 0.75) nE = 's';
+    else nE = 'd';
+    if(nE === S.rivers.p) nE = nE==='n' ? (Math.random()<0.5?'s':'d') : 'n';
+    window._isAuto = true;
+    const btn = document.getElementById('p-'+nE);
+    if(btn) setRiver('p', nE, btn);
+    window._isAuto = false;
+    const nombres = {n:'NORMAL',s:'SECO',d:'DESBORDADO'};
+    showToast('EVENTO CLIMÁTICO','Río Pamplonita → '+nombres[nE],'warn');
+    }catch(e){ console.error('AutoPamplonita error:',e); }
+    scheduleAutoPamplonita();
+  }, delay);
+}
+// --- FRONTERA: cada 11s ---
+function scheduleAutoFrontera(){
+  if(window._autoTimers.frontera) clearTimeout(window._autoTimers.frontera);
+  window._autoTimers.frontera = setTimeout(()=>{
+    // Guard: si río cambió hace menos de MIN_EVENT_GAP, postergar
+    const gap = Date.now() - (window._lastAutoEvent.river||0);
+    if(gap < MIN_EVENT_GAP){
+      window._autoTimers.frontera = setTimeout(()=>scheduleAutoFrontera(), MIN_EVENT_GAP - gap + 500);
+      return;
+    }
+    let _contrabandoFired = false;
+    try{
+    window._lastAutoEvent.frontera = Date.now();
+    // Alternar estado
+    S.frontera = !S.frontera;
+    const tog = document.getElementById('tog-frontera');
+    if(tog) tog.checked = S.frontera;
+    applyFrontera();
+    recalcIndicators();
+    addEvent(S.frontera ? 'FRONTERA: ABIERTA ✓ (auto)' : '⚠ FRONTERA: CERRADA (auto)');
+    addMsg('sim', S.frontera ? fronteraAbierta() : fronteraCerrada(), true);
+    if(!S.frontera){
+      showToast('FRONTERA CERRADA','Paso formal bloqueado — presión sobre rutas ilegales','danger');
+      // Trochas se encienden una a una
+      if(window._frontTimers) window._frontTimers.forEach(t=>clearTimeout(t));
+      window._frontTimers = [];
+      [1,2,3].forEach((n,i)=>{
+        window._frontTimers.push(setTimeout(()=>{
+          if(!S.frontera){
+            S.trochas[n] = true;
+            const tt = document.getElementById(`tog-tr${n}`);
+            if(tt) tt.checked = true;
+            applyTrocha(n);
+            recalcIndicators();
+            addEvent(`⚠ TROCHA ${n}: ACTIVA (auto)`);
+            showToast('TROCHA '+n+' ACTIVA',['Cruce norte se habilita','Zona media del cauce se abre','Acceso sur activado'][n-1],'warn');
+            if(n===2 && S.yukpas){
+              setTimeout(()=>{
+                if(!S.yukpas) return;
+                showToast('ALIANZA TERRITORIAL','Yukpas se asocian con grupos de trochas para subsistir','danger',6000);
+                addEvent('YUKPAS: Alianza con control de trochas ⚠');
+                addMsg('sim','[REACCIÓN] ALIANZA YUKPA–TROCHAS ⚠\n\n[MICRO] Frontera cerrada + trochas operativas. Yukpas se asocian con grupos que controlan el paso ilegal por su territorio — a cambio reciben recursos para subsistir.\n\n[MACRO] Red informal consolidada. Comunidad indígena atrapada en dinámica ilegal por necesidad.', true);
+              },1300);
+            }
+          }
+        }, 1800*(i+1)));
+      });
+    } else {
+      showToast('FRONTERA ABIERTA','Paso formal restaurado — presión sobre trochas disminuye','info');
+      if(window._frontTimers) window._frontTimers.forEach(t=>clearTimeout(t));
+      window._frontTimers = [];
+      [3,2,1].forEach((n,i)=>{
+        window._frontTimers.push(setTimeout(()=>{
+          if(S.frontera && S.trochas[n]){
+            S.trochas[n] = false;
+            const tt = document.getElementById(`tog-tr${n}`);
+            if(tt) tt.checked = false;
+            applyTrocha(n);
+            recalcIndicators();
+            addEvent(`TROCHA ${n}: CERRADA (auto)`);
+          }
+        }, 1200*(i+1)));
+      });
+      if(window._autoTimers.contrabando){clearTimeout(window._autoTimers.contrabando);window._autoTimers.contrabando=null;}
+      if(S.yukpas){
+        showToast('YUKPAS DESVINCULADOS','Frontera abierta — alianza con trochas se disuelve','info');
+        addEvent('YUKPAS: Desvinculados de trochas');
+        if(window._contrabandoMissed || Math.random() < 0.5){
+          window._contrabandoMissed = false;
+          _contrabandoFired = true;
+          setTimeout(()=>{ if(S.frontera && S.yukpas) fireContrabando(); }, 4800);
+        } else {
+          window._contrabandoMissed = true;
+        }
+      }
+    }
+    }catch(e){ console.error('AutoFrontera error:',e); }
+    // Si hubo contrabando, dar 14s extra para que termine antes de cambiar frontera
+    if(_contrabandoFired){
+      setTimeout(()=>scheduleAutoFrontera(), 7200);
+    } else {
+      scheduleAutoFrontera();
+    }
+  }, 19200);
+}
+// --- YUKPAS: 5s después de río normal si no están activos ---
+function scheduleAutoYukpa(){
+  if(window._autoTimers.yukpa) clearTimeout(window._autoTimers.yukpa);
+  if(S.rivers.t === 'n' && !S.yukpas){
+    window._autoTimers.yukpa = setTimeout(()=>{
+      if(S.rivers.t === 'n' && !S.yukpas){
+        S.yukpas = true;
+        const tog = document.getElementById('tog-yukpas');
+        if(tog) tog.checked = true;
+        applyYukpas();
+        recalcIndicators();
+        addEvent('⚠ YUKPAS: ACTIVO (auto)');
+        showToast('ASENTAMIENTO YUKPA','Condiciones favorables — Yukpas se establecen en el Escobal','warn');
+        setTimeout(()=>showToast('FOCO SANITARIO','Contaminación del río Táchira — focos de enfermedad activos','danger'), 3000);
+        addMsg('sim', yukpasActivo(), true);
+        if(!S.frontera && S.trochas[1] && S.trochas[2]){
+          setTimeout(()=>{
+            if(!S.yukpas) return;
+            showToast('ALIANZA TERRITORIAL','Yukpas se asocian con grupos de trochas para subsistir','danger',6000);
+            addEvent('YUKPAS: Alianza con control de trochas ⚠');
+          }, 2500);
+        }
+      }
+    }, 6000);
+  }
+}
+// --- CONTRABANDO: 10-23s (frontera abierta + yukpas) ---
+// scheduleContrabando eliminado — solo 1 evento por apertura de frontera via fireContrabando()
+function fireContrabando(){
+  const disponibles = [1,2,3].filter(n=>!S.trochas[n]);
+  if(disponibles.length === 0) return;
+  const tr = disponibles[Math.floor(Math.random()*disponibles.length)];
+  const mercancias = [
+    {nombre:'armamento ilegal', desc:'Armas de fuego y municiones traficadas desde Venezuela'},
+    {nombre:'drogas (cocaína)', desc:'Cargamento de pasta base camuflado entre mercancía agrícola'},
+    {nombre:'combustible de contrabando', desc:'Gasolina venezolana subsidiada para reventa ilegal'},
+    {nombre:'medicamentos falsificados', desc:'Fármacos sin registro INVIMA — riesgo sanitario grave'},
+    {nombre:'explosivos artesanales', desc:'Material para minería ilegal desviado por la trocha'},
+    {nombre:'personas (tráfico humano)', desc:'Migrantes irregulares guiados por redes de trata'},
+    {nombre:'precursores químicos', desc:'Insumos para procesamiento de narcóticos'},
+    {nombre:'ganado robado', desc:'Reses hurtadas en fincas fronterizas, sin guía sanitaria'}
+  ];
+  const merc = mercancias[Math.floor(Math.random()*mercancias.length)];
+  S.trochas[tr] = true;
+  const tog = document.getElementById(`tog-tr${tr}`);
+  if(tog) tog.checked = true;
+  applyTrocha(tr);
+  // Contrabando: NO usar flujos generales, solo la escolta yukpa compacta
+  svgOp('fv-trocha'+tr+'-pop', 0);
+  svgOp('fv-yukpa-trocha'+tr, 0);
+  // Activar grupo de escolta de contrabando
+  if(S.yukpas){
+    svgOpFlow('fv-contra-trocha'+tr, 1);
+  }
+  recalcIndicators();
+  showToast('🚨 CONTRABANDO ILEGAL','Trocha '+tr+': paso de '+merc.nombre,'danger',6000);
+  addEvent('⚠ CONTRABANDO: Trocha '+tr+' — '+merc.nombre);
+  const yukpaMsg = S.yukpas ? ' Yukpas escoltan el paso por su territorio a cambio de recursos.' : '';
+  addMsg('sim','[EVENTO] CONTRABANDO ILEGAL — TROCHA '+tr+' ⚠\n\n[MICRO] '+merc.desc+'.'+yukpaMsg+' Trocha '+tr+' activada temporalmente. Paso reducido y escoltado.\n\n[MACRO] Red criminal aprovecha vulnerabilidad fronteriza. Riesgo de intervención militar ↑↑. Inseguridad ↑.', true);
+  const cierre = 5000 + Math.random()*3000;
+  setTimeout(()=>{
+    if(S.trochas[tr]){
+      S.trochas[tr] = false;
+      if(tog) tog.checked = false;
+      // Apagar escolta de contrabando con drain
+      svgOpFlow('fv-contra-trocha'+tr, 0);
+      applyTrocha(tr);
+      recalcIndicators();
+      showToast('TROCHA '+tr+' CERRADA','Contrabando completado — paso se cierra','warn');
+      addEvent('TROCHA '+tr+': Cerrada post-contrabando');
+    }
+  }, cierre);
+}
+
+// --- REINICIO CENTRAL: cualquier interacción manual reinicia contadores ---
+function onManualInteraction(){
+  window._isAuto = false;
+  restartAutoEvents();
+}
+window._isAuto = false;
+window._contrabandoMissed = false;
+
+// Iniciar al cargar
+document.addEventListener('DOMContentLoaded', ()=>{ restartAutoEvents(); });
+
+function applyFrontera(){
+  // Nodo legal vs cerrado
+  svgOp('node-frontera-legal',    S.frontera ? 1 : 0);
+  svgOp('node-frontera-cerrada',  S.frontera ? 0 : 1);
+  // Si frontera cerrada: oculta flujos formales. Si jardín activo: fp-jardin cubre el recorrido
+  svgOpFlow('fv-urena-col',  (S.frontera && !S.jardin) ? 1 : 0);
+  svgOpFlow('fv-urena-ven',  (S.frontera && !S.jardin) ? 1 : 0);
+  svgOp('fv-urena-ven-path', S.frontera ? 0.5 : 0.05);
+  svgOp('fv-urena-col-path', S.frontera ? 0.5 : 0.05);
+  svgOp('fp-puente',     S.frontera ? 1 : 0);
+  svgOp('fp-ret',        S.frontera ? 1 : 0);
+  svgOp('node-puente',   S.frontera ? 1 : 0);
+  // Boconó: visible con frontera abierta Y vía abierta
+  svgOpFlow('fp-bocono-a',   (S.frontera && S.viaBocono) ? 1 : 0);
+  svgOpFlow('fp-bocono-ven', (S.frontera && S.viaBocono) ? 1 : 0);
+  // Interior: flujos Venezuela↔Interior dependen de frontera Y vía abierta
+  svgOpFlow('fp-interior-a',   (S.frontera && S.viaInterior) ? 1 : 0);
+  svgOpFlow('fp-interior-ven', (S.frontera && S.viaInterior) ? 1 : 0);
+  // Flujos poblacionales por trochas: solo si trocha activa Y frontera cerrada
+  [1,2,3].forEach(n=>{
+    svgOpFlow('fv-trocha'+n+'-pop', (S.trochas[n] && !S.frontera) ? 1 : 0);
+  });
+  updateYukpaFlows();
+  applyJardin();
+  applyViaInterior();
+  applyViaBocono();
+  applyViaGazapa();
+  if(!S.frontera){
+    // Las trochas explotarán de manera automática
+    updateTrochasFromFrontera(true);
+  } else {
+    updateTrochasFromFrontera(false);
+  }
+}
+
+function updateTrochasFromFrontera(force){
+  // Si frontera cerrada, las trochas activas se intensifican
+  [1,2,3].forEach(i=>{
+    const isOn = S.trochas[i];
+    const opacity = force ? (isOn ? 0.9 : 0.4) : (isOn ? 0.85 : 0);
+    svgOp(`ft${i}`, opacity);
+    svgOp(`nd-tr${i}`, opacity > 0 ? opacity : 0);
+    svgOp(`lbl-tr${i}`, opacity > 0 ? 0.85 : 0);
+    setOp(`l-tr${i}`, isOn ? (force ? 0.85 : 0.75) : (force ? 0.35 : 0));
+  });
+}
+
+function fronteraCerrada(){
+  return `[CAMBIO] FRONTERA LEGAL CERRADA ⚠\n\n[MACRO] Impacto económico metropolitano ALTO ↑. Villa del Rosario y Cúcuta: comercio paralizado. Cadena de suministro binacional rota.\n\n[MICRO] Vía Ureña→Puente: BLOQUEADA. Flujo formal = 0. Trochas: presión ↑↑ como única alternativa. Mercados informales absorben demanda fuera del puente. Inseguridad ↑.\n\nEco 1: Comercio binacional paralizado ↓↓ | Eco 2: Precios en tienditas ↑ | Eco 3: Transporte y logística: pérdidas directas.\nSoc 1: Familias transfronterizas separadas | Soc 2: Migrantes sin paso legal ↑ | Soc 3: Comunidades binacionales fragmentadas.\nTer 1: Puente: zona de tensión acumulada | Ter 2: Trochas: sobreuso ↑↑.\nAmb: Residuos en zonas de espera espontáneas.`;
+}
+
+function fronteraAbierta(){
+  return `[CAMBIO] FRONTERA LEGAL ABIERTA ✓\n\n[MACRO] Flujos comerciales formales recuperados ↑. Dinámica metropolitana normalizada. Abastecimiento binacional restaurado.\n\n[MICRO] Vía Ureña→Puente: OPERATIVA. Flujo formal reanudado. Presión sobre trochas ↓ — menos rentable el paso ilegal. Inseguridad ↓ con presencia institucional.\n\nEco 1: Comercio binacional reactivado ↑ | Eco 2: Precios se estabilizan → | Eco 3: Transporte y logística: recuperación.\nSoc 1: Familias transfronterizas reunificadas ↑ | Soc 2: Migrantes con paso legal disponible ↑ | Soc 3: Comunidades binacionales conectadas.\nTer 1: Puente: flujo normal restaurado | Ter 2: Trochas: presión disminuye.\nAmb: Reducción de actividad informal en riberas.`;
+}
+
+/* ═══ JARDÍN PLAZA ═══ */
+function toggleJardin(){
+  if(!window._isAuto) onManualInteraction();
+  S.jardin = document.getElementById('tog-jardin').checked;
+  applyJardin();
+  recalcIndicators();
+  addEvent(S.jardin ? 'JARDÍN PLAZA: ACTIVO ✓' : 'JARDÍN PLAZA: APAGADO');
+  addMsg('sim', S.jardin ? jardinActivo() : jardinApagado(), true);
+}
+
+function applyJardin(){
+  setOp('l-jardin', S.jardin ? 1 : 0);
+  svgOp('node-jardin',   S.jardin ? 1 : 0);
+  svgOpFlow('fp-jardin-a',   (S.jardin && S.frontera) ? 1 : 0);
+  svgOpFlow('fp-jardin-ven', (S.jardin && S.frontera) ? 1 : 0);
+  // Jardín activo: fp-jardin cubre recorrido completo, apagar flujos parciales de ureña
+  svgOpFlow('fv-urena-ven', (S.frontera && !S.jardin) ? 1 : 0);
+  svgOpFlow('fv-urena-col', (S.frontera && !S.jardin) ? 1 : 0);
+  // Flujos locales Jardín↔Boconó
+  svgOpFlow('fp-local-jb', (S.jardin && S.viaBocono) ? 1 : 0);
+  svgOpFlow('fp-local-bj', (S.jardin && S.viaBocono) ? 1 : 0);
+  // Locales Jardín↔Interior
+  svgOpFlow('fp-local-ji', (S.jardin && S.viaInterior) ? 1 : 0);
+  svgOpFlow('fp-local-ij', (S.jardin && S.viaInterior) ? 1 : 0);
+  // Locales Boconó↔Interior
+  svgOpFlow('fp-local-bi', (S.viaBocono && S.viaInterior) ? 1 : 0);
+  svgOpFlow('fp-local-ib', (S.viaBocono && S.viaInterior) ? 1 : 0);
+  // Actualizar yukpas a Jardín
+  updateYukpaFlows();
+}
+
+function jardinApagado(){
+  return `[CAMBIO] Jardín Plaza: INACTIVO\n\n[MICRO] Principal nodo comercial desactivado. Flujo peatonal hacia la zona ↓↓. Extranjeros y visitantes reducen visita a esa área. Economía de servicios adyacente colapsa parcialmente.\n\n[MACRO] Reducción de actividad comercial en corredor Ureña. Menor atracción de venezolanos hacia Colombia. Tensión económica redistribuida.\n\nEco 1: Comercio en zona Jardín Plaza ↓↓ | Eco 2: Servicios de hostelería y alimentación ↓ | Eco 3: Flujo de extranjeros al área ↓.\nSoc 1: Punto de encuentro transfronterizo desactivado | Soc 2: Integración social informal ↓ | Soc 3: Comerciantes locales afectados.\nTer 1: Zona de vacío urbano comercial emergente | Ter 2: Flujos peatonales se redistribuyen.\nAmb: Reducción de presión sobre espacio público.`;
+}
+
+function jardinActivo(){
+  return `[CAMBIO] Jardín Plaza: ACTIVO ✓\n\n[MICRO] Nodo comercial reactivado. Flujo peatonal ↑. Extranjeros atraídos nuevamente. Economía de servicios adyacente recuperada.\n\n[MACRO] Dinamismo comercial en corredor Ureña ↑. Mayor atracción de venezolanos hacia Colombia. Integración transfronteriza informal ↑.\n\nEco 1: Comercio zona Jardín Plaza ↑ | Eco 2: Servicios hostelería y alimentación ↑ | Eco 3: Flujo de extranjeros ↑.\nSoc 1: Punto de encuentro transfronterizo activo | Soc 2: Integración social informal ↑ | Soc 3: Comerciantes locales beneficiados.\nTer 1: Zona comercial densificada | Ter 2: Flujos peatonales convergentes.\nAmb: Presión sobre espacio público ↑.`;
+}
+
+/* ═══ YUKPAS ═══ */
+function toggleYukpas(){
+  if(!window._isAuto) onManualInteraction();
+  S.yukpas = document.getElementById('tog-yukpas').checked;
+  applyYukpas();
+  recalcIndicators();
+  addEvent(S.yukpas ? '⚠ YUKPAS: ACTIVO' : 'YUKPAS: DESACTIVADO');
+  // Contrabando: limpiar si yukpas se desactivan
+  if(!S.yukpas && window._autoTimers.contrabando){clearTimeout(window._autoTimers.contrabando);window._autoTimers.contrabando=null;}
+  // Si yukpas se activan con frontera cerrada y trochas activas → alianza
+  if(S.yukpas && !S.frontera && S.trochas[1] && S.trochas[2]){
+    setTimeout(()=>{
+      if(!S.yukpas) return;
+      showToast('ALIANZA TERRITORIAL','Yukpas se asocian con grupos de trochas para subsistir','danger',6000);
+      addEvent('YUKPAS: Alianza con control de trochas ⚠');
+      addMsg('sim','[REACCIÓN] ALIANZA YUKPA–TROCHAS ⚠\n\n[MICRO] Con la frontera cerrada y trochas operativas, la comunidad Yukpa se asocia con los grupos que controlan el paso ilegal. Las trochas cruzan por su territorio — a cambio reciben recursos para subsistir.\n\n[MACRO] Red informal consolidada. Comunidad indígena atrapada en dinámica ilegal por necesidad.\n\nEco 1: Yukpas reciben ingresos informales ↑ | Eco 2: Trochas más eficientes ↑.\nSoc 1: Yukpas vulnerables a coerción ↑ | Soc 2: Estigmatización ↑↑.', true);
+    }, 2000);
+  }
+  // Toasts de activación
+  if(S.yukpas && S.rivers.t !== 's'){
+    showToast('ASENTAMIENTO YUKPA','Comunidad Yukpa se establece en el Escobal','warn');
+    setTimeout(()=>showToast('FOCO SANITARIO','Contaminación del río Táchira — focos de enfermedad activos','danger'), 3000);
+  }
+  // Si se activan con río Táchira seco → aparecen pero emigran rápido
+  if(S.yukpas && S.rivers.t === 's'){
+    showToast('ASENTAMIENTO FALLIDO','Río Táchira seco — sin agua para subsistir','danger');
+    addMsg('sim', yukpasActivo() + '\n\n⚠ ALERTA: Río Táchira SECO — asentamiento insostenible. Emigración inminente...', true);
+    setTimeout(()=>{
+      S.yukpas = false;
+      const tog = document.getElementById('tog-yukpas');
+      if(tog) tog.checked = false;
+      applyYukpas();
+      recalcIndicators();
+      addEvent('YUKPAS: EMIGRAN — río seco ⚠');
+      showToast('EMIGRACIÓN FORZADA','Sin agua — Yukpas abandonan el Escobal','danger',5000);
+      setTimeout(()=>showToast('EMERGENCIA ESTABILIZADA','Yukpas se retiran — focos sanitarios se disipan','info',4500), 3000);
+      addMsg('sim', '[REACCIÓN] Comunidad Yukpa: EMIGRACIÓN INMEDIATA ⚠\n\n[MICRO] Sin acceso a agua — el río Táchira está seco. La comunidad Yukpa no puede establecerse. Abandonan la zona antes de asentarse.\n\n[MACRO] Comunidad en tránsito. Crisis humanitaria sin destino fijo.\n\nSoc 1: Yukpas en desplazamiento forzado | Soc 2: Sin capacidad de asentamiento.\nAmb: Ecosistema ribereño colapsado — no hay condiciones de habitabilidad.', true);
+    }, 1500);
+  } else {
+    addMsg('sim', S.yukpas ? yukpasActivo() : yukpasInactivo(), true);
+    if(!S.yukpas){
+      showToast('YUKPAS SE RETIRAN','La comunidad abandona la zona — emergencia sanitaria se estabiliza','info');
+    }
+  }
+}
+
+function applyYukpas(){
+  const el = document.getElementById('l-yukpas');
+  const ov = document.getElementById('disease-overlay');
+  const rio = document.getElementById('l-rio-contam');
+  const g1 = document.getElementById('disease-group-1');
+
+  // Limpiar timers previos
+  if(window._yukpaTimers) window._yukpaTimers.forEach(t=>clearTimeout(t));
+  window._yukpaTimers = [];
+
+  if(S.yukpas){
+    if(el) { el.classList.add('active'); el.style.opacity = ''; }
+    if(ov) ov.classList.add('active');
+    // Si río desbordado, desplazar desde el inicio
+    if(S.rivers.t === 'd'){
+      if(el) el.classList.add('displaced');
+      if(g1) g1.style.transform = 'translate(-160px, -15px)';
+      if(typeof displaceHomeYukpas==='function') displaceHomeYukpas(true);
+    } else {
+      if(el) el.classList.remove('displaced');
+      if(g1) g1.style.transform = '';
+      if(typeof displaceHomeYukpas==='function') displaceHomeYukpas(false);
+    }
+    const rtn = document.getElementById('l-t-n');
+    // Río normal se queda visible, contaminado aparece ENCIMA progresivamente
+    if(rio) rio.style.opacity = '1';
+    // A los 3.5s (casi terminando transición) ocultamos el normal debajo
+    window._yukpaTimers.push(setTimeout(()=>{ if(rtn) rtn.style.opacity = '0'; }, 3500));
+    // Foco 1 (fijo, Escobal): aparece al segundo
+    if(g1) g1.style.opacity = '0';
+    window._yukpaTimers.push(setTimeout(()=>{ if(g1) g1.style.opacity = '1'; }, 1000));
+    // Focos 2-4 (dinámicos): inician rotación tras 2s
+    window._yukpaTimers.push(setTimeout(()=>{ startDiseaseRotation(); }, 2000));
+  } else {
+    if(el) { el.classList.remove('active','displaced'); el.style.opacity = '0'; }
+    if(ov) ov.classList.remove('active');
+    // Quitar desplazamiento del anillo 1
+    if(g1) g1.style.transform = '';
+    // Primero restaurar río normal DEBAJO del contaminado
+    const rtn = document.getElementById('l-t-n');
+    const tSel = document.querySelector('input[name="tachira"]:checked');
+    const tVal = tSel ? tSel.value : 'n';
+    if(rtn) rtn.style.opacity = tVal==='n' ? '1' : '0';
+    // Luego fade-out del contaminado (la transición CSS de 4s hace el trabajo)
+    if(rio) rio.style.opacity = '0';
+    if(g1) g1.style.opacity = '0';
+    // Detener rotación de focos dinámicos
+    stopDiseaseRotation();
+  }
+  // Yukpas en flujo poblacional
+  updateYukpaFlows();
+  // Apagar escoltas de contrabando si yukpas se desactivan
+  if(!S.yukpas){
+    [1,2,3].forEach(n=>svgOpFlow('fv-contra-trocha'+n, 0));
+  }
+}
+
+function updateYukpaFlows(){
+  // Formal: pocos yukpas, solo si activos y frontera abierta
+  svgOpFlow('fv-yukpa-formal', (S.yukpas && S.frontera) ? 1 : 0);
+  // Trochas: yukpas si activos + trocha activa
+  [1,2,3].forEach(n=>{
+    svgOpFlow('fv-yukpa-trocha'+n, (S.yukpas && S.trochas[n]) ? 1 : 0);
+  });
+  // Yukpas a Jardín: update canvas icons with yukJardin flag
+  if(window._wpEngine && window._wpEngine.ICONS){
+    window._wpEngine.ICONS.forEach(ic=>{
+      if(ic.yukJardin) ic._visHidden = !(S.yukpas && S.jardin);
+    });
+  }
+}
+
+function yukpasActivo(){
+  return `[CAMBIO] Comunidad Yukpa: ASENTAMIENTO ACTIVO ⚠\n\n[MICRO] Asentamiento informal Yukpa detectado en zona ribereña. Condiciones de hacinamiento e insalubridad generan FOCO DE ENFERMEDADES ↑↑. Enfermedades respiratorias, gastrointestinales y dermatológicas se propagan hacia zonas adyacentes. Pobladores evitan el área.\n\n[MACRO] Alerta sanitaria metropolitana activada. Sistema de salud local bajo presión ↑↑. Riesgo de propagación hacia zonas comerciales y residenciales.\n\nEco 1: Comercio en zona afectada ↓↓ — pobladores evitan el área | Eco 2: Costos de salud pública ↑↑ | Eco 3: Actividad económica adyacente ↓.\nSoc 1: Comunidad Yukpa en vulnerabilidad extrema | Soc 2: Estigmatización social ↑ | Soc 3: Migrantes y residentes en riesgo de contagio.\nTer 1: Zona de cuarentena informal emergente | Ter 2: Espacios públicos afectados.\nAmb: Contaminación sanitaria ↑↑. Riesgo hídrico si el foco está cerca del río.`;
+}
+
+function yukpasInactivo(){
+  return `[CAMBIO] Comunidad Yukpa: FOCO DESACTIVADO ✓\n\n[MICRO] Situación sanitaria controlada. Riesgo de propagación reducido. Flujos normalizados en zonas adyacentes.\n\n[MACRO] Alerta sanitaria levantada. Sistema de salud local recupera capacidad operativa.\n\nEco 1: Comercio zona adyacente se recupera ↑ | Eco 2: Costos de salud pública ↓ | Eco 3: Confianza en la zona restaurada.\nSoc 1: Comunidad Yukpa estabilizada | Soc 2: Estigmatización disminuye ↓ | Soc 3: Integración comunitaria ↑.\nTer 1: Espacio público recuperado | Ter 2: Zona normalizada.\nAmb: Riesgo sanitario reducido.`;
+}
+
+/* ═══ FOCOS SANITARIOS DINÁMICOS ═══ */
+const DISEASE_SPOTS = [
+  {x:690, y:540,  via:{x:878,y:458}},
+  {x:870, y:830,  via:{x:1050,y:644}},
+  {x:1550,y:295,  via:{x:1447,y:300}},
+  {x:377, y:411,  via:{x:481,y:119}},
+  {x:104, y:776,  via:{x:93,y:779}},
+  {x:755, y:728,  via:{x:834,y:752}},
+  {x:1750,y:531,  via:{x:1919,y:283}},
+  {x:66,  y:453,  via:{x:93,y:779}}
+];
+const _YUK_HOME = {x:1059, y:369};
+const _YUK_HOME_VIA = {x:1200, y:421};
+// Displaced position when river floods
+const _YUK_HOME_DISPLACED = {x:939, y:354};
+window._yukDisplaced = false;
+
+function _yukHome(){ return window._yukDisplaced ? _YUK_HOME_DISPLACED : _YUK_HOME; }
+
+window._diseaseRotateTimer = null;
+window._diseaseLastSpots = [];
+window._focusYukpas = {2:[], 3:[], 4:[]};
+window._homeYukpas = [];
+window._focusState = {2:null, 3:null, 4:null};
+
+function _dist(ax,ay,bx,by){ return Math.sqrt((ax-bx)*(ax-bx)+(ay-by)*(ay-by)); }
+function _randomDiseaseSize(){ return 0.7 + Math.random() * 0.9; }
+
+function _pickUniqueSpots(count){
+  const available = DISEASE_SPOTS.map((_,i)=>i);
+  const picked = [];
+  for(let i=0; i<count && available.length>0; i++){
+    let tries=0, idx;
+    do { idx = Math.floor(Math.random()*available.length); tries++;
+    } while(window._diseaseLastSpots.includes(available[idx]) && tries<10 && available.length>count);
+    picked.push(available.splice(idx, 1)[0]);
+  }
+  window._diseaseLastSpots = picked;
+  return picked;
+}
+
+function _renderDiseaseGroup(gid, spot, sizeMult){
+  const g = document.getElementById(gid);
+  if(!g) return;
+  const r1=Math.round(45*sizeMult), r2=Math.round(70*sizeMult);
+  const sw1=(3+Math.random()*1.5).toFixed(1), sw2=(2.5+Math.random()*1).toFixed(1);
+  const dash1=`${8+Math.floor(Math.random()*6)} ${4+Math.floor(Math.random()*4)}`;
+  const dash2=`${6+Math.floor(Math.random()*6)} ${4+Math.floor(Math.random()*5)}`;
+  g.innerHTML=`<circle class="disease-ring" cx="${spot.x}" cy="${spot.y}" r="${r1}"
+    stroke="#b428dc" stroke-width="${sw1}" stroke-dasharray="${dash1}" opacity="${(0.85+Math.random()*0.15).toFixed(2)}"/>
+  <circle class="disease-ring" cx="${spot.x}" cy="${spot.y}" r="${r2}"
+    stroke="#ff3c3c" stroke-width="${sw2}" stroke-dasharray="${dash2}" opacity="${(0.7+Math.random()*0.2).toFixed(2)}"/>`;
+}
+
+// Home yukpas at settlement (max 3)
+function _spawnHomeYukpas(){
+  _clearHomeYukpas();
+  const W=window._wpEngine; if(!W) return;
+  const h=_yukHome();
+  for(let i=0; i<3; i++){
+    const ic = {
+      gid:'_home-yuk', pop:'yuk', toVen:false,
+      seg:null, samples:null, dur:4000, progress:0,
+      fixedTrocha:0, isContra:false, crossOnly:false,
+      yukJardin:false, localRoute:false,
+      floodHide:false, floodExtra:false, dryExtra:false,
+      _visHidden:false, _parked:false, _spawnDelay:0,
+      x:h.x+(Math.random()-0.5)*25, y:h.y+(Math.random()-0.5)*25,
+      _startSeg:null, _focusDest:null, _focusArrived:true,
+      _focusVia:null, _focusIdx:0, _isHomeYuk:true
+    };
+    W.ICONS.push(ic);
+    window._homeYukpas.push(ic);
+  }
+}
+function _clearHomeYukpas(){
+  const W=window._wpEngine; const ICONS=W?W.ICONS:[];
+  window._homeYukpas.forEach(ic=>{ const idx=ICONS.indexOf(ic); if(idx>=0) ICONS.splice(idx,1); });
+  window._homeYukpas=[];
+}
+// Displace home yukpas when river floods
+function displaceHomeYukpas(displaced){
+  window._yukDisplaced = displaced;
+  const h = _yukHome();
+  window._homeYukpas.forEach(ic=>{
+    ic.x = h.x+(Math.random()-0.5)*25;
+    ic.y = h.y+(Math.random()-0.5)*25;
+  });
+}
+
+// How many yukpas are needed at a focus (based on size)
+function _focusCapacity(sizeMult){ return Math.max(3, Math.min(6, Math.round(3 + sizeMult * 2))); }
+
+// Network waypoints from settlement to each via point (following real roads)
+const _ROUTE_TO_VIA = {
+  '1200,421': [{x:1200,y:421}],
+  '1447,300': [{x:1200,y:421},{x:1447,y:300}],
+  '1919,283': [{x:1200,y:421},{x:1447,y:300},{x:1919,y:283}],
+  '878,458':  [{x:1200,y:421},{x:1024,y:560},{x:986,y:565},{x:878,y:458}],
+  '481,119':  [{x:1200,y:421},{x:1024,y:560},{x:986,y:565},{x:878,y:458},{x:800,y:396},{x:481,y:119}],
+  '1050,644': [{x:1200,y:421},{x:1024,y:560},{x:986,y:565},{x:976,y:606},{x:1015,y:599},{x:1050,y:644}],
+  '834,752':  [{x:1200,y:421},{x:1024,y:560},{x:986,y:565},{x:976,y:606},{x:834,y:752}],
+  '93,779':   [{x:1200,y:421},{x:1024,y:560},{x:986,y:565},{x:878,y:458},{x:800,y:396},{x:643,y:548},{x:521,y:669},{x:422,y:714},{x:93,y:779}]
+};
+
+function _getRouteToVia(viaX, viaY){
+  const key = Math.round(viaX)+','+Math.round(viaY);
+  return _ROUTE_TO_VIA[key] || [{x:viaX, y:viaY}];
+}
+
+// Spawn focus yukpas
+function _spawnFocusYukpas(focusIdx, spot, sizeMult){
+  _clearFocusYukpas(focusIdx);
+  const W=window._wpEngine; if(!W) return;
+  const ICONS=W.ICONS;
+  const count = _focusCapacity(sizeMult);
+  const distToHome = _dist(spot.x, spot.y, _YUK_HOME.x, _YUK_HOME.y);
+  const fromHome = distToHome < 500;
+  const h = _yukHome();
+  const actualCount = fromHome ? Math.min(count, 4) : count;
+
+  let waypoints, startX, startY;
+  if(fromHome){
+    // Follow network: home → route to via → focus
+    const route = _getRouteToVia(spot.via.x, spot.via.y);
+    waypoints = route.map(w=>({x:w.x,y:w.y}));
+    waypoints.push({x:spot.x, y:spot.y});
+    startX=h.x; startY=h.y;
+  } else {
+    // Spawn at via point, go directly to focus
+    waypoints = [{x:spot.x,y:spot.y}];
+    startX=spot.via.x; startY=spot.via.y;
+  }
+  const yuks = [];
+  for(let i=0; i<actualCount; i++){
+    const ic = {
+      gid:'_focus-yuk-'+focusIdx, pop:'yuk', toVen:false,
+      seg:null, samples:null, dur:4000, progress:0,
+      fixedTrocha:0, isContra:false, crossOnly:false,
+      yukJardin:false, localRoute:false,
+      floodHide:false, floodExtra:false, dryExtra:false,
+      _visHidden:false, _parked:false,
+      _spawnDelay: fromHome ? (50+i*300) : (80+i*300),
+      x:startX+(Math.random()-0.5)*20, y:startY+(Math.random()-0.5)*20,
+      _startSeg:null,
+      _focusDest:{x:spot.x,y:spot.y}, _focusVia:{x:spot.via.x,y:spot.via.y},
+      _focusArrived:false, _focusIdx:focusIdx,
+      _waypoints:waypoints.map(w=>({x:w.x,y:w.y})),
+      _returnWaypoints:[], // will be set when returning
+      _wpIdx:0, _returning:false, _arrivedHome:false, _fromHome:fromHome
+    };
+    ICONS.push(ic);
+    yuks.push(ic);
+  }
+  window._focusYukpas[focusIdx] = yuks;
+}
+
+function _clearFocusYukpas(focusIdx){
+  const W=window._wpEngine; const ICONS=W?W.ICONS:[];
+  const old = window._focusYukpas[focusIdx] || [];
+  old.forEach(ic=>{ const idx=ICONS.indexOf(ic); if(idx>=0) ICONS.splice(idx,1); });
+  window._focusYukpas[focusIdx] = [];
+}
+
+function _moveToward(ic, tx, ty, speed, dt){
+  const d = _dist(ic.x, ic.y, tx, ty);
+  if(d < 10) return true;
+  const s = speed * dt / 1000;
+  const angle = Math.atan2(ty - ic.y, tx - ic.x);
+  ic.x += Math.cos(angle) * s;
+  ic.y += Math.sin(angle) * s;
+  return false;
+}
+
+// Check if a passing yukpa (normal flow) should divert to a nearby focus
+function _checkYukpaDivert(ic){
+  if(!S.yukpas) return;
+  if(ic.pop!=='yuk') return;
+  if(ic._focusDest || ic._isHomeYuk) return;
+  for(let fi=2; fi<=4; fi++){
+    const st = window._focusState[fi];
+    if(!st || st.phase!=='staying') continue;
+    const spot = st.spot;
+    // Check distance to the VIA POINT of the focus, not the focus itself
+    const dVia = _dist(ic.x, ic.y, spot.via.x, spot.via.y);
+    if(dVia > 60) continue; // only divert if very close to the via point
+    const yuks = window._focusYukpas[fi] || [];
+    const atFocus = yuks.filter(y=>y._focusArrived && !y._returning).length;
+    const needed = _focusCapacity(st.sizeMult);
+    if(atFocus >= needed) continue;
+    const W = window._wpEngine;
+    if(!W) return;
+    const grp = W.GROUPS[ic.gid];
+    if(grp){
+      const gi = grp.icons.indexOf(ic);
+      if(gi>=0) grp.icons.splice(gi,1);
+    }
+    ic.gid = '_focus-yuk-'+fi;
+    ic._focusDest = {x:spot.x, y:spot.y};
+    ic._focusVia = {x:spot.via.x, y:spot.via.y};
+    ic._focusArrived = false;
+    ic._focusIdx = fi;
+    // Already at via point, go directly to focus
+    ic._waypoints = [{x:spot.x,y:spot.y}];
+    ic._returnWaypoints = [];
+    ic._wpIdx = 0;
+    ic._spawnDelay = 0;
+    ic._returning = false;
+    ic._arrivedHome = false;
+    ic._fromHome = false;
+    ic._joinNetwork = false;
+    yuks.push(ic);
+    return;
+  }
+}
+
+// Via point → network segment mapping
+const _VIA_TO_SEG = {
+  '878,458':'jardin-rotonda', '1050,644':'bocono-rotonda',
+  '1447,300':'puente-ven', '481,119':'jardin-rotonda',
+  '93,779':'gazapa-rotonda', '834,752':'interior-rotonda',
+  '1919,283':'ven-puente'
+};
+
+// Reincorporate a focus yukpa into the normal network flow
+function _reincorporateYukpa(ic, focusIdx){
+  const W = window._wpEngine; if(!W) return;
+  const {GROUPS, SEG:_SEG, _SC:SC, _segDurs:SD} = W;
+  // Find segment for this via point
+  const vk = Math.round(ic.x)+','+Math.round(ic.y);
+  // Find closest known via
+  let bestSeg = 'ven-puente', bestD = Infinity;
+  for(const [key, seg] of Object.entries(_VIA_TO_SEG)){
+    const [vx,vy] = key.split(',').map(Number);
+    const d = _dist(ic.x, ic.y, vx, vy);
+    if(d < bestD){ bestD=d; bestSeg=seg; }
+  }
+  // Pick a yukpa group to join
+  const gid = (S.frontera) ? 'fv-yukpa-formal' : 
+    (S.trochas[1]?'fv-yukpa-trocha1':S.trochas[2]?'fv-yukpa-trocha2':S.trochas[3]?'fv-yukpa-trocha3':'fv-yukpa-formal');
+  const grp = GROUPS[gid];
+  if(!grp || !grp.active){
+    // No active group to join — just mark as arrived home
+    ic._arrivedHome=true; ic._visHidden=true;
+    return;
+  }
+  // Remove from focus yukpas
+  const fyuks = window._focusYukpas[focusIdx];
+  if(fyuks){ const fi=fyuks.indexOf(ic); if(fi>=0) fyuks.splice(fi,1); }
+  // Convert to normal network icon
+  ic.gid = gid;
+  ic._focusDest = null;
+  ic._focusVia = null;
+  ic._focusIdx = 0;
+  ic._returning = false;
+  ic._arrivedHome = true; // mark as done for focus system
+  ic._visHidden = false;
+  ic._parked = false;
+  ic._isHomeYuk = false;
+  ic._joinNetwork = false;
+  ic.seg = bestSeg;
+  ic.samples = SC.get(_SEG[bestSeg]);
+  ic.dur = SD[bestSeg] || 4000;
+  ic.progress = 0;
+  ic.fixedTrocha = 0;
+  ic.isContra = false;
+  ic.crossOnly = false;
+  ic._startSeg = bestSeg;
+  grp.icons.push(ic);
+}
+
+function _tickFocusYukpas(dt){
+  const now = Date.now();
+  for(let fi=2; fi<=4; fi++){
+    const yuks = window._focusYukpas[fi];
+    if(!yuks || yuks.length===0) continue;
+    const st = window._focusState[fi];
+    if(!st) continue;
+    for(let j=0; j<yuks.length; j++){
+      const ic = yuks[j];
+      if(!S.yukpas){ ic._visHidden=true; continue; }
+      ic._visHidden = false;
+      if(ic._spawnDelay > 0){ ic._spawnDelay -= dt; continue; }
+      if(ic._arrivedHome){ ic._visHidden=true; continue; }
+      if(!ic._returning){
+        if(ic._focusArrived) continue;
+        const wp = ic._waypoints[ic._wpIdx];
+        if(!wp){ ic._focusArrived=true; if(!ic._sick&&Math.random()<0.5)ic._sick=true; continue; }
+        if(_moveToward(ic, wp.x, wp.y, 110, dt)){
+          ic._wpIdx++;
+          if(ic._wpIdx >= ic._waypoints.length){
+            ic.x = ic._focusDest.x + (Math.random()-0.5)*30;
+            ic.y = ic._focusDest.y + (Math.random()-0.5)*30;
+            ic._focusArrived = true;
+            if(!ic._sick&&Math.random()<0.5)ic._sick=true;
+          }
+        }
+      } else {
+        const wp = ic._returnWaypoints[ic._wpIdx];
+        if(!wp){
+          if(ic._joinNetwork){
+            // Reincorporate to network as normal yukpa
+            _reincorporateYukpa(ic, fi);
+          } else {
+            ic._arrivedHome=true; ic._visHidden=true;
+          }
+          continue;
+        }
+        if(_moveToward(ic, wp.x, wp.y, 90, dt)){
+          ic._wpIdx++;
+          if(ic._wpIdx >= ic._returnWaypoints.length){
+            if(ic._joinNetwork){
+              _reincorporateYukpa(ic, fi);
+            } else {
+              ic._arrivedHome=true; ic._visHidden=true;
+            }
+          }
+        }
+      }
+    }
+    // Phase transitions
+    if(st.phase==='goingToFocus'){
+      const arrived = yuks.filter(ic=>ic._focusArrived).length;
+      if(arrived >= 2 || (now - st.startTime > 3500)){
+        const gid='disease-group-'+fi;
+        _renderDiseaseGroup(gid, st.spot, st.sizeMult);
+        const g=document.getElementById(gid);
+        if(g) g.style.opacity='1';
+        st.phase='staying';
+        st.stayStart=now;
+      }
+    }
+    if(st.phase==='staying' && (now - st.stayStart) > 8000){
+      const gid='disease-group-'+fi;
+      const g=document.getElementById(gid);
+      if(g) g.style.opacity='0';
+      st.phase='goingHome';
+      const h = _yukHome();
+      const routeFromVia = _getRouteToVia(st.spot.via.x, st.spot.via.y);
+      // Reverse route: focus → via point → (reversed network route) → home
+      const routeReversed = routeFromVia.slice().reverse();
+      yuks.forEach(ic=>{
+        ic._returning=true; ic._focusArrived=false; ic._wpIdx=0;
+        const goHome = Math.random() < 0.5;
+        if(goHome){
+          // Go to via, then follow reversed route back to home
+          const wps = [{x:st.spot.via.x, y:st.spot.via.y}];
+          routeReversed.forEach(w=> wps.push({x:w.x,y:w.y}));
+          wps.push({x:h.x, y:h.y});
+          ic._returnWaypoints = wps;
+          ic._joinNetwork = false;
+        } else {
+          // Go to via point, then join network
+          ic._returnWaypoints = [{x:st.spot.via.x, y:st.spot.via.y}];
+          ic._joinNetwork = true;
+          ic._joinVia = {x:st.spot.via.x, y:st.spot.via.y};
+        }
+      });
+    }
+    if(st.phase==='goingHome'){
+      if(yuks.every(ic=>ic._arrivedHome)){
+        _clearFocusYukpas(fi);
+        window._focusState[fi]=null;
+        const gid='disease-group-'+fi;
+        const g=document.getElementById(gid);
+        if(g) g.innerHTML='';
+      }
+    }
+  }
+}
+
+function _startNewFocus(idx){
+  const focusIdx=idx+2;
+  const gid='disease-group-'+(idx+2);
+  const g=document.getElementById(gid);
+  if(!g || !S.yukpas) return false;
+  if(window._focusState[focusIdx]) return false;
+  if(Math.random()>0.85) return false;
+  const spotIdx=_pickUniqueSpots(1)[0];
+  const spot=DISEASE_SPOTS[spotIdx];
+  // Check if via point is on a closed road
+  const vk = Math.round(spot.via.x)+','+Math.round(spot.via.y);
+  if(vk==='1050,644' && !S.viaBocono) return false;
+  if(vk==='834,752' && !S.viaInterior) return false;
+  if((vk==='93,779') && !S.viaGazapa) return false;
+  if((vk==='1447,300'||vk==='1919,283') && !S.frontera) return false;
+  const sizeMult=_randomDiseaseSize();
+  _spawnFocusYukpas(focusIdx, spot, sizeMult);
+  window._focusState[focusIdx]={phase:'goingToFocus', spot, sizeMult, startTime:Date.now(), stayStart:0};
+  return true;
+}
+
+function startDiseaseRotation(){
+  stopDiseaseRotation();
+  _spawnHomeYukpas();
+  for(let i=0; i<3; i++){
+    setTimeout(()=>{ _startNewFocus(i); }, 200+i*500);
+  }
+  // Every 2s fill empty slots aggressively
+  window._diseaseRotateTimer=setInterval(()=>{
+    for(let i=0; i<3; i++){
+      if(!window._focusState[i+2]) _startNewFocus(i);
+    }
+  },2000);
+}
+
+function stopDiseaseRotation(){
+  if(window._diseaseRotateTimer){clearInterval(window._diseaseRotateTimer);window._diseaseRotateTimer=null;}
+  window._diseaseLastSpots=[];
+  [2,3,4].forEach(fi=>{_clearFocusYukpas(fi);window._focusState[fi]=null;
+    const gid='disease-group-'+fi;
+    const g=document.getElementById(gid);
+    if(g){g.style.opacity='0';g.innerHTML='';}
+  });
+  _clearHomeYukpas();
+}
+
+/* ═══ TROCHAS ═══ */
+function toggleTrocha(n){
+  if(!window._isAuto) onManualInteraction();
+  const checked = document.getElementById(`tog-tr${n}`).checked;
+  // Desbordado: máximo 2 trochas
+  if(checked && S.rivers.t === 'd'){
+    const activas = [1,2,3].filter(x=> x===n ? false : S.trochas[x]);
+    if(activas.length >= 2){
+      document.getElementById(`tog-tr${n}`).checked = false;
+      showToast('TROCHA BLOQUEADA','Río desbordado — máximo 2 trochas operativas','warn');
+      return;
+    }
+  }
+  S.trochas[n] = checked;
+  applyTrocha(n);
+  recalcIndicators();
+  addEvent(S.trochas[n] ? `⚠ TROCHA ${n}: ACTIVA` : `TROCHA ${n}: CERRADA`);
+  addMsg('sim', S.trochas[n] ? trochaActiva(n) : trochaCerrada(n), true);
+}
+
+function applyTrocha(n){
+  const isOn = S.trochas[n];
+  // Si frontera cerrada, las trochas activas son más intensas
+  const base = !S.frontera ? 1.2 : 1;
+  const op = isOn ? Math.min(0.85 * base, 1) : 0;
+  setOp(`l-tr${n}`, isOn ? Math.min(0.8*base,1) : 0);
+  svgOp(`ft${n}`,    op);
+  svgOp(`nd-tr${n}`, isOn ? Math.min(0.9*base,1) : 0);
+  svgOp(`lbl-tr${n}`,isOn ? 0.85 : 0);
+  // Flujo poblacional por trocha: solo si trocha activa Y frontera cerrada
+  svgOpFlow('fv-trocha'+n+'-pop', (isOn && !S.frontera) ? 1 : 0);
+  // Apagar escolta contrabando si trocha se cierra
+  if(!isOn) svgOpFlow('fv-contra-trocha'+n, 0);
+  updateYukpaFlows();
+  applyFloodSlowdown();
+}
+
+function trochaActiva(n){
+  const pos = ['','NORTE — cruce fluvial superior','CENTRO — zona media del cauce','SUR — acceso bajo al río'][n];
+  return `[CAMBIO] Trocha ${n} ACTIVADA (${pos}) ⚠\n\n[MICRO] Paso ilegal operativo. Flujo irregular activo. ${!S.frontera?'Con frontera cerrada: flujo CRÍTICO ↑↑.':'Compite con paso formal reduciendo rentabilidad.'} Grupos de control territorial activados.\n\n[MACRO] Economía informal ↑. Bienes sin arancel circulan. Autoridades reorientan patrullaje.\n\nEco 1: Comercio informal ↑ | Eco 2: Pérdidas en comercio formal ↓ | Eco 3: Ingresos de intermediarios ↑.\nSoc 1: Comunidades ribereñas como cómplices ↑ | Soc 2: Riesgo de violencia ↑ | Soc 3: Migrantes sin protección.\nTer 1: Vegetación ribereña deteriorada | Ter 2: Sendero no planificado consolidado.\nAmb: Erosión fluvial ↑. Presión sobre ribera.`;
+}
+
+function trochaCerrada(n){
+  return `[CAMBIO] Trocha ${n} CERRADA\n\n[MICRO] Paso ilegal desactivado. Flujo irregular interrumpido. Presión sobre otras rutas ↑ si la frontera formal también está cerrada.\n\n[MACRO] Control territorial ↑ en esa zona. Economía informal presionada.\n\nEco 1: Ingresos ilegales en esa ruta ↓ | Eco 2: Presión sobre otras trochas ↑ | Eco 3: Economía informal se redistribuye.\nSoc 1: Grupos de control buscan alternativas | Soc 2: Comunidad ribereña pierde ingreso | Soc 3: Migrantes redirigidos.\nTer 1: Sendero abandona uso | Ter 2: Presión aumenta en rutas activas.\nAmb: Recuperación parcial de ribera en zona cerrada.`;
+}
+
+/* ═══ VÍA INTERIOR ═══ */
+function toggleViaInterior(){
+  if(!window._isAuto) onManualInteraction();
+  S.viaInterior = document.getElementById('tog-via-interior').checked;
+  applyViaInterior();
+  recalcIndicators();
+  addEvent(S.viaInterior ? 'VÍA INTERIOR: ABIERTA ✓' : 'VÍA INTERIOR: CERRADA');
+  addMsg('sim', S.viaInterior ? viaInteriorAbierta() : viaInteriorCerrada(), true);
+}
+function applyViaInterior(){
+  // Nodo visual cerrado
+  svgOp('node-interior-cerrada', S.viaInterior ? 0 : 1);
+  // Flujos Venezuela↔Interior
+  svgOpFlow('fp-interior-a',   (S.frontera && S.viaInterior) ? 1 : 0);
+  svgOpFlow('fp-interior-ven', (S.frontera && S.viaInterior) ? 1 : 0);
+  // Locales Jardín↔Interior
+  svgOpFlow('fp-local-ji', (S.jardin && S.viaInterior) ? 1 : 0);
+  svgOpFlow('fp-local-ij', (S.jardin && S.viaInterior) ? 1 : 0);
+  // Locales Boconó↔Interior
+  svgOpFlow('fp-local-bi', (S.viaBocono && S.viaInterior) ? 1 : 0);
+  svgOpFlow('fp-local-ib', (S.viaBocono && S.viaInterior) ? 1 : 0);
+}
+function viaInteriorAbierta(){
+  return `[CAMBIO] Vía Interior: ABIERTA ✓\n\n[MICRO] Conexión con el interior de la ciudad restablecida. Flujo de personas y mercancías normalizado. Distribución urbana operativa.\n\n[MACRO] Integración metropolitana restaurada. Economía urbana recupera dinamismo.\n\nEco 1: Comercio interior ↑ | Eco 2: Distribución de mercancías normalizada | Eco 3: Empleo en transporte ↑.\nSoc 1: Movilidad ciudadana restaurada | Soc 2: Acceso a servicios ↑ | Soc 3: Tensión por cierre disipada.\nTer 1: Flujos urbanos normalizados | Ter 2: Presión sobre vías alternas ↓.`;
+}
+function viaInteriorCerrada(){
+  return `[CAMBIO] Vía Interior: CERRADA ⚠\n\n[MICRO] Acceso al interior bloqueado. Personas y mercancías no pueden circular hacia/desde el centro urbano. Congestión en nodos alternos ↑↑.\n\n[MACRO] Aislamiento parcial de la zona fronteriza. Presión sobre Boconó y Jardín Plaza como únicos destinos.\n\nEco 1: Comercio interior ↓↓ | Eco 2: Distribución paralizada | Eco 3: Costos logísticos ↑↑.\nSoc 1: Movilidad restringida ↑ | Soc 2: Acceso a servicios ↓ | Soc 3: Tensión social ↑.\nTer 1: Congestión en Boconó y Jardín ↑ | Ter 2: Rutas alternas sobrecargadas.`;
+}
+
+/* ═══ VÍA BOCONÓ ═══ */
+function toggleViaBocono(){
+  if(!window._isAuto) onManualInteraction();
+  S.viaBocono = document.getElementById('tog-via-bocono').checked;
+  applyViaBocono();
+  recalcIndicators();
+  addEvent(S.viaBocono ? 'VÍA BOCONÓ: ABIERTA ✓' : 'VÍA BOCONÓ: CERRADA');
+  addMsg('sim', S.viaBocono ? viaBoconoAbierta() : viaBocnoCerrada(), true);
+}
+function applyViaBocono(){
+  // Nodo visual cerrado
+  svgOp('node-bocono-cerrada', S.viaBocono ? 0 : 1);
+  // Flujos Venezuela↔Boconó
+  svgOpFlow('fp-bocono-a',   (S.frontera && S.viaBocono) ? 1 : 0);
+  svgOpFlow('fp-bocono-ven', (S.frontera && S.viaBocono) ? 1 : 0);
+  // Locales Jardín↔Boconó
+  svgOpFlow('fp-local-jb', (S.jardin && S.viaBocono) ? 1 : 0);
+  svgOpFlow('fp-local-bj', (S.jardin && S.viaBocono) ? 1 : 0);
+  // Locales Boconó↔Interior
+  svgOpFlow('fp-local-bi', (S.viaBocono && S.viaInterior) ? 1 : 0);
+  svgOpFlow('fp-local-ib', (S.viaBocono && S.viaInterior) ? 1 : 0);
+}
+function viaBoconoAbierta(){
+  return `[CAMBIO] Vía Boconó: ABIERTA ✓\n\n[MICRO] Acceso a Boconó restablecido. Flujo vehicular y peatonal normalizado. Distribución sur operativa.\n\n[MACRO] Corredor sur reintegrado a la dinámica fronteriza. Presión sobre otros nodos disminuye.\n\nEco 1: Comercio en Boconó ↑ | Eco 2: Transporte de carga ↑ | Eco 3: Economía local recupera.\nSoc 1: Movilidad sur restaurada | Soc 2: Acceso a servicios ↑.\nTer 1: Flujos sur normalizados | Ter 2: Presión sobre Jardín ↓.`;
+}
+function viaBocnoCerrada(){
+  return `[CAMBIO] Vía Boconó: CERRADA ⚠\n\n[MICRO] Acceso a Boconó bloqueado. Tránsito sur interrumpido. Personas y mercancías redirigidas a Jardín Plaza e Interior.\n\n[MACRO] Corredor sur aislado. Presión sobre nodos alternos ↑↑.\n\nEco 1: Comercio en Boconó ↓↓ | Eco 2: Transporte paralizado en el sur | Eco 3: Costos logísticos ↑.\nSoc 1: Movilidad restringida ↑ | Soc 2: Comunidades del sur aisladas.\nTer 1: Congestión en Jardín e Interior ↑ | Ter 2: Rutas alternas sobrecargadas.`;
+}
+
+/* ═══ VÍA LA GAZAPA ═══ */
+function toggleViaGazapa(){
+  if(!window._isAuto) onManualInteraction();
+  S.viaGazapa = document.getElementById('tog-via-gazapa').checked;
+  applyViaGazapa();
+  recalcIndicators();
+  addEvent(S.viaGazapa ? 'VÍA LA GAZAPA: ABIERTA ✓' : 'VÍA LA GAZAPA: CERRADA');
+  addMsg('sim', S.viaGazapa ? viaGazapaAbierta() : viaGazapaCerrada(), true);
+}
+function applyViaGazapa(){
+  svgOp('node-gazapa-cerrada', S.viaGazapa ? 0 : 1);
+  svgOpFlow('fp-gazapa-a',   (S.frontera && S.viaGazapa) ? 1 : 0);
+  svgOpFlow('fp-gazapa-ven', (S.frontera && S.viaGazapa) ? 1 : 0);
+  svgOpFlow('fp-local-gj', (S.jardin && S.viaGazapa) ? 1 : 0);
+  svgOpFlow('fp-local-jg', (S.jardin && S.viaGazapa) ? 1 : 0);
+}
+function viaGazapaAbierta(){
+  return `[CAMBIO] Vía La Gazapa: ABIERTA ✓\n\n[MICRO] Acceso por La Gazapa restablecido. Flujo peatonal y vehicular hacia el sector occidental normalizado.\n\n[MACRO] Corredor occidental reintegrado. Presión sobre otros nodos disminuye.\n\nEco 1: Comercio sector Gazapa ↑ | Eco 2: Transporte occidental ↑ | Eco 3: Economía local recupera.\nSoc 1: Movilidad occidental restaurada | Soc 2: Acceso a servicios ↑.\nTer 1: Flujos occidentales normalizados | Ter 2: Presión sobre Jardín ↓.`;
+}
+function viaGazapaCerrada(){
+  return `[CAMBIO] Vía La Gazapa: CERRADA ⚠\n\n[MICRO] Acceso por La Gazapa bloqueado. Tránsito occidental interrumpido. Personas redirigidas a Jardín Plaza y rotonda.\n\n[MACRO] Sector occidental aislado. Presión sobre nodos alternos ↑↑.\n\nEco 1: Comercio sector Gazapa ↓↓ | Eco 2: Transporte paralizado en occidente | Eco 3: Costos logísticos ↑.\nSoc 1: Movilidad restringida ↑ | Soc 2: Comunidades occidentales aisladas.\nTer 1: Congestión en Jardín y rotonda ↑ | Ter 2: Rutas alternas sobrecargadas.`;
+}
+
+/* ═══ LÓGICA DE INDICADORES COHERENTES ═══ */
+function recalcIndicators(){
+  const h = S.hour;
+  const esPico = h>=10&&h<=14, esNoche = h>=21||h<=4;
+  const fw = S.day==='finde' ? 1.15 : 1;
+  const rp = S.rivers.p, rt = S.rivers.t;
+  const trochasActivas = Object.values(S.trochas).filter(Boolean).length;
+  const fronteraAb = S.frontera;
+  const jardinOn = S.jardin;
+
+  // BASE por hora
+  let fp, ec, tv, ins, au;
+  if(h<=4){      fp='bajo';  ec='bajo';  tv='bajo';   ins='alto';  au='bajo'; }
+  else if(h<=6){ fp='bajo';  ec='bajo';  tv='bajo';   ins='bajo';  au='bajo'; }
+  else if(h<=9){ fp='alto';  ec='medio'; tv='alto';   ins='bajo';  au='medio';}
+  else if(h<=13){fp='critico';ec='alto'; tv='critico';ins='bajo';  au='alto'; }
+  else if(h<=17){fp='alto';  ec='alto';  tv='alto';   ins='bajo';  au='medio';}
+  else if(h<=19){fp='medio'; ec='medio'; tv='medio';  ins='medio'; au='medio';}
+  else if(h<=21){fp='bajo';  ec='bajo';  tv='bajo';   ins='alto';  au='bajo'; }
+  else{          fp='bajo';  ec='bajo';  tv='bajo';   ins='critico';au='bajo';}
+
+  // AJUSTES por estado del sistema
+  // Ríos desbordados → bajan flujos, suben inseguridad
+  if(rp==='d' || rt==='d'){
+    fp  = downgrade(fp);
+    tv  = downgrade(tv);
+    ins = upgrade(ins);
+    au  = upgrade(au);
+  }
+  // Ríos secos → suben trochas, sube inseguridad
+  if(rp==='s' || rt==='s'){
+    ins = upgrade(upgrade(ins));
+    ec  = upgrade(ec); // informal sube
+  }
+  // Frontera cerrada → bajan flujos formales, sube economía informal, sube inseguridad
+  if(!fronteraAb){
+    fp  = downgrade(fp);
+    tv  = downgrade(tv);
+    ins = upgrade(ins);
+    ec  = downgrade(ec);
+  }
+  // Trochas activas → sube inseguridad, sube economía informal
+  if(trochasActivas >= 1){ ins = upgrade(ins); }
+  if(trochasActivas >= 2){ ins = upgrade(ins); ec = upgrade(ec); }
+  if(trochasActivas === 3){ ins = 'critico'; au = downgrade(au); }
+  // Frontera cerrada + 2+ trochas = inseguridad crítica
+  if(!fronteraAb && trochasActivas >= 2){ ins = 'critico'; au = 'bajo'; }
+  // Jardín Plaza apagado → baja economía y flujo
+  if(!jardinOn){
+    ec  = downgrade(ec);
+    fp  = downgrade(fp);
+  }
+  // Yukpas activo → sube inseguridad, baja economía y flujo
+  if(S.yukpas){
+    ins = upgrade(ins);
+    ec  = downgrade(ec);
+    fp  = downgrade(fp);
+    au  = upgrade(au); // autoridades sanitarias se activan
+  }
+
+  // Salud pública
+  let sp = 'bajo';
+  if(S.yukpas){ sp = 'alto'; }
+  if(S.yukpas && (rp==='d' || rt==='d')){ sp = 'critico'; }
+  if(S.yukpas && trochasActivas >= 2){ sp = upgrade(sp); }
+  // Fin de semana → más flujo, más economía
+  if(S.day==='finde' && esPico){
+    fp = upgrade(fp);
+    ec = upgrade(ec);
+  }
+
+  S.ind = { fp, ec, tv, ins, au, sp };
+  renderInds();
+}
+
+function upgrade(lv){ return {bajo:'medio',medio:'alto',alto:'critico',critico:'critico'}[lv]||lv; }
+function downgrade(lv){ return {critico:'alto',alto:'medio',medio:'bajo',bajo:'bajo'}[lv]||lv; }
+
+/* ═══ MAPA DINÁMICO ═══ */
+function updateMap(){
+  const h = S.hour, fw = S.day==='finde' ? 1.15 : 1;
+  const esPico = h>=10&&h<=14, esNoche = h>=21||h<=4;
+  const fronteraAb = S.frontera;
+
+  // Flujos viales según hora + estado frontera
+  let fAnillo, fUrena, fDem, fPeat, fVeh, zEco, zIns, zJp;
+
+  if(h<=4){
+    fAnillo=.05; fUrena=fronteraAb?.04:.01; fDem=.04; fPeat=.02; fVeh=.03;
+    zEco=.01; zIns=.14;
+  } else if(h<=6){
+    fAnillo=.18*fw; fUrena=fronteraAb?.16:.03; fDem=.14; fPeat=.12; fVeh=.14;
+    zEco=.03; zIns=.05;
+  } else if(h<=9){
+    fAnillo=.75*fw; fUrena=fronteraAb?.72*fw:.08; fDem=.60*fw; fPeat=.60*fw; fVeh=.65*fw;
+    zEco=.09*fw; zIns=.02;
+  } else if(h<=13){
+    fAnillo=.92*fw; fUrena=fronteraAb?.90*fw:.08; fDem=.80*fw; fPeat=.82*fw; fVeh=.86*fw;
+    zEco=.15*fw; zIns=.02;
+  } else if(h<=17){
+    fAnillo=.70*fw; fUrena=fronteraAb?.68*fw:.07; fDem=.60*fw; fPeat=.65*fw; fVeh=.70*fw;
+    zEco=.10*fw; zIns=.03;
+  } else if(h<=19){
+    fAnillo=.30; fUrena=fronteraAb?.28:.05; fDem=.24; fPeat=.22; fVeh=.28;
+    zEco=.05; zIns=.08;
+  } else if(h<=21){
+    fAnillo=.10; fUrena=fronteraAb?.08:.02; fDem=.09; fPeat=.09; fVeh=.10;
+    zEco=.02; zIns=.13;
+  } else {
+    fAnillo=.05; fUrena=fronteraAb?.04:.01; fDem=.04; fPeat=.04; fVeh=.05;
+    zEco=.01; zIns=.19;
+  }
+
+  zJp = S.jardin ? (esPico ? .10*fw : .05) : .01;
+
+  svgOp('fv-anillo-in',  fAnillo);
+  svgOp('fv-anillo-out', fAnillo*.8);
+  // Íconos poblacionales: solo 0 o 1. Si jardín activo fp-jardin cubre recorrido
+  svgOpFlow('fv-urena-col',  (S.frontera && !S.jardin) ? 1 : 0);
+  svgOpFlow('fv-urena-ven',  (S.frontera && !S.jardin) ? 1 : 0);
+  // Líneas base (paths, no íconos): ok con opacity variable
+  svgOp('fv-urena-col-path', S.frontera ? fUrena*.5 : fUrena*.05);
+  svgOp('fv-urena-ven-path', S.frontera ? fUrena*.5 : fUrena*.05);
+  svgOp('fv-dem-ns',     fDem);
+  svgOp('fv-dem-diag',   fDem*.9);
+  svgOp('fv-dem-sur',    fDem*.8);
+  svgOp('fv-dem-link',   fDem*.7);
+  svgOp('fv-libert',     fDem*.6);
+  svgOpFlow('fp-jardin-a',   (S.jardin && S.frontera) ? 1 : 0);
+  svgOpFlow('fp-jardin-ven', (S.jardin && S.frontera) ? 1 : 0);
+  svgOp('fp-puente',     S.frontera ? 1 : 0);
+  svgOp('fp-glo-puente', S.frontera ? 1 : 0);
+  svgOp('fp-ret',        S.frontera ? 1 : 0);
+  svgOpFlow('fp-bocono-a',   (S.frontera && S.viaBocono) ? 1 : 0);
+  svgOpFlow('fp-bocono-ven', (S.frontera && S.viaBocono) ? 1 : 0);
+  svgOpFlow('fp-interior-a',   (S.frontera && S.viaInterior) ? 1 : 0);
+  svgOpFlow('fp-interior-ven', (S.frontera && S.viaInterior) ? 1 : 0);
+  svgOpFlow('fp-local-jb', (S.jardin && S.viaBocono) ? 1 : 0);
+  svgOpFlow('fp-local-bj', (S.jardin && S.viaBocono) ? 1 : 0);
+  svgOpFlow('fp-local-ji', (S.jardin && S.viaInterior) ? 1 : 0);
+  svgOpFlow('fp-local-ij', (S.jardin && S.viaInterior) ? 1 : 0);
+  svgOpFlow('fp-local-bi', (S.viaBocono && S.viaInterior) ? 1 : 0);
+  svgOpFlow('fp-local-ib', (S.viaBocono && S.viaInterior) ? 1 : 0);
+  svgOpFlow('fp-gazapa-a',   (S.frontera && S.viaGazapa) ? 1 : 0);
+  svgOpFlow('fp-gazapa-ven', (S.frontera && S.viaGazapa) ? 1 : 0);
+  svgOpFlow('fp-local-gj', (S.jardin && S.viaGazapa) ? 1 : 0);
+  svgOpFlow('fp-local-jg', (S.jardin && S.viaGazapa) ? 1 : 0);
+  svgOp('z-ins',         zIns);
+
+  recalcIndicators();
+}
+
+/* ═══ INDICADORES ═══ */
+const LVL = {bajo:1,medio:2,alto:3,critico:4};
+const CLS = {bajo:'l',medio:'m',alto:'h',critico:'c'};
+function renderInds(){
+  const map = {fp:'i-fp',ec:'i-ec',tv:'i-tv',ins:'i-in',au:'i-au',sp:'i-sp'};
+  Object.entries(map).forEach(([k,id])=>{
+    const el = document.getElementById(id); if(!el) return;
+    const lv = S.ind[k]||'bajo', filled = LVL[lv];
+    el.innerHTML = '';
+    for(let i=1;i<=4;i++){
+      const d = document.createElement('div');
+      d.className = `iseg${i<=filled?' '+CLS[lv]:''}`;
+      el.appendChild(d);
+    }
+  });
+}
+
+/* ═══ HELPERS ═══ */
+/* ═══ DRAIN: transición suave al apagar flujos ═══ */
+// IDs de grupos de flujo que deben usar drain — declarados arriba con const S
+
+function drainFlowGroup(id){
+  if(window._flowDrain) window._flowDrain(id);
+}
+
+function cancelDrain(id){
+  if(window._flowCancelDrain) window._flowCancelDrain(id);
+}
+
+// Wrapper inteligente: si es grupo de flujo y se apaga → drain; si se enciende → show
+function svgOpFlow(id, v){
+  if(DRAIN_GROUPS.has(id)){
+    if(v > 0){
+      cancelDrain(id);
+      if(window._flowSetVis) window._flowSetVis(id, true);
+    } else {
+      drainFlowGroup(id);
+    }
+  } else {
+    svgOp(id, v);
+  }
+}
+
+function setOp(id, v){ const e=document.getElementById(id); if(e) e.style.opacity=v; }
+function svgOp(id, v){
+  // Check if it's a canvas flow group first
+  if(window._flowGroups && window._flowGroups[id]){
+    window._flowSetVis(id, v > 0);
+    return;
+  }
+  const e=document.getElementById(id);
+  if(e) e.setAttribute('opacity', Math.min(Math.max(v,0),1).toFixed(3));
+}
+
+/* ═══ TOAST NOTIFICATIONS ═══ */
+window._toastQueue = [];
+window._toastActive = 0;
+const TOAST_MAX = 3;
+function showToast(title, msg, type='info', duration=4500){
+  const c = document.getElementById('toast-container');
+  if(!c) return;
+  // Si hay muchos activos, encolar
+  if(window._toastActive >= TOAST_MAX){
+    window._toastQueue.push({title,msg,type,duration});
+    return;
+  }
+  window._toastActive++;
+  const t = document.createElement('div');
+  t.className = 'toast' + (type==='warn'?' toast-warn':'') + (type==='danger'?' toast-danger':'');
+  const icons = {info:'📍', warn:'⚠️', danger:'🚨'};
+  t.innerHTML = '<span class="toast-icon">'+(icons[type]||'📍')+'</span><span class="toast-title">'+title+'</span>'+msg;
+  c.appendChild(t);
+  setTimeout(()=>{
+    t.classList.add('toast-out');
+    setTimeout(()=>{
+      t.remove();
+      window._toastActive--;
+      // Desencolar siguiente
+      if(window._toastQueue.length > 0){
+        const next = window._toastQueue.shift();
+        setTimeout(()=>showToast(next.title, next.msg, next.type, next.duration), 600);
+      }
+    }, 500);
+  }, duration);
+}
+
+/* ═══ EVENTOS ═══ */
+function addEvent(text){
+  S.events.unshift(text); if(S.events.length>5) S.events.pop();
+  document.getElementById('events').innerHTML =
+    S.events.map(e=>`<div class="ev">${e}</div>`).join('');
+}
+
+/* ═══ MENSAJES ═══ */
+function fmt(t){
+  return t
+    .replace(/\[MACRO[^\]]*\]/g, s=>`<span class="tm">${s}</span>`)
+    .replace(/\[MICRO[^\]]*\]/g, s=>`<span class="tmi">${s}</span>`)
+    .replace(/\[CAMBIO\]/g,      s=>`<span class="tc">${s}</span>`)
+    .replace(/\[IMPACTOS[^\]]*\]/g, s=>`<span class="ti">${s}</span>`)
+    .replace(/↑/g,'<span class="up">↑</span>')
+    .replace(/↓/g,'<span class="dn">↓</span>')
+    .replace(/CRÍTICO|CRITICO/g,'<span class="lc">CRÍTICO</span>')
+    .replace(/\bALTO\b/g,'<span class="lh">ALTO</span>')
+    .replace(/\bMEDIO\b/g,'<span class="lm">MEDIO</span>')
+    .replace(/\bBAJO\b/g,'<span class="ll">BAJO</span>')
+    .replace(/⚠/g,'<span style="color:var(--accent2)">⚠</span>')
+    .replace(/✓/g,'<span style="color:var(--col)">✓</span>');
+}
+
+function addMsg(type, txt, isHtml=false){
+  const c = document.getElementById('msgs');
+  const d = document.createElement('div');
+  d.className = `msg msg-${type}`;
+  if(isHtml) d.innerHTML = `<pre style="white-space:pre-wrap;font-family:var(--body);font-size:11px;line-height:1.6">${fmt(txt)}</pre>`;
+  else d.textContent = txt;
+  c.appendChild(d); c.scrollTop = 99999;
+}
+
+/* ═══ CHAT LIBRE ═══ */
+function processChange(input){
+  const low = input.toLowerCase();
+  if(low.match(/trocha|paso clan/))      return 'Describe qué trocha quieres activar (1, 2 o 3) o usa los toggles del panel izquierdo.';
+  if(low.match(/militar|ejército|guardia/)) return resMilitar();
+  if(low.match(/cerrar|cierre|bloqueo/)) return 'Usa el toggle FRONTERA LEGAL para abrir/cerrar el paso formal.';
+  if(low.match(/desbord|inund|lluvia/))  return 'Cambia el estado del río en el panel izquierdo → DESBORDADO.';
+  if(low.match(/jardin|jardín|plaza/))   return 'Usa el toggle JARDÍN PLAZA para activar o desactivar este nodo.';
+  if(low.match(/yukpa|enfermedad|epidem|sanitari|contagio/)) return 'Usa el toggle YUKPAS para activar o desactivar el foco de enfermedades.';
+  return resGenerico(input);
+}
+
+function resMilitar(){
+  S.ind.au='critico'; S.ind.fp='bajo'; S.ind.ins='bajo'; renderInds();
+  svgOp('fv-anillo-in',.06); svgOp('fv-urena-col',0);
+  addEvent('⚠ MILITARIZACIÓN ACTIVA');
+  return `[CAMBIO] Militarización del sector.\n\n[MACRO] Tensión geopolítica ↑. Flujos comerciales: colapso ↓↓. Desplazamiento preventivo ↑.\n\n[MICRO] Movilidad civil CRÍTICA ↓. Puestos de control en accesos. Mercados cerrados. Trochas buscan rutas nuevas.\n\nEco 1: Comercio detenido ↓↓ | Eco 2: Mercado informal colapsa | Eco 3: Inflación local ↑.\nSoc 1: Familias separadas | Soc 2: Tensión CRÍTICA | Soc 3: Migrantes varados.\nTer 1: Espacio militarizado | Ter 2: Infraestructura adaptada para control.\nAmb: Contaminación acústica ↑.`;
+}
+
+function resGenerico(input){
+  const h=S.hour, esPico=h>=10&&h<=14, esNoche=h>=21||h<=4;
+  return `[CAMBIO] ${input}\n\n[MACRO] Hora: ${fh(h)} | ${S.day==='finde'?'FIN DE SEMANA':'LABORAL'}\nCambio genera tensión en flujos Cúcuta–Villa del Rosario.\nImpacto: ${esPico?'ALTO — hora pico':'MODERADO — fuera de pico'}.\n\n[MICRO] Sector absorbe el impacto directamente.\nFlujos: ${esNoche?'mínimos — baja repercusión inmediata':'reconfigurados — actores locales reaccionan'}.\nJardín Plaza: ${S.jardin?'activo, amortiguando parte del impacto':'inactivo, sin efecto amortiguador'}.\nTrochas activas: ${Object.values(S.trochas).filter(Boolean).length} de 3.\n\nEco 1: Reconfiguración de flujos económicos.\nEco 2: Incertidumbre en agentes formales e informales.\nEco 3: Economía de adaptación informal ↑.\nSoc 1: Tensión en actores afectados.\nSoc 2: Redes transfronterizas activadas.\nSoc 3: Movilidad preventiva ↑.\nTer 1: Ajuste en uso del espacio fronterizo.\nTer 2: Flujos emergentes en puntos alternativos.\nAmb: Impacto bajo a moderado según escala.`;
+}
+
+function stateDesc(){
+  const h=S.hour, esPico=h>=10&&h<=14, esNoche=h>=21||h<=4;
+  const trN = Object.values(S.trochas).filter(Boolean).length;
+  return `[MACRO — ÁREA METROPOLITANA]\nHora: ${fh(h)} | ${S.day==='finde'?'FIN DE SEMANA':'DÍA LABORAL'}\nFlujo: ${esPico?'ALTO ↑':esNoche?'BAJO ↓':'MEDIO →'}\nEje Cúcuta–Villa del Rosario: ${esPico?'congestión CRÍTICA':'flujo normal'}.\n\n[MICRO — UREÑA / ESCOBAL]\nFrontera legal: ${S.frontera?'ABIERTA ✓':'CERRADA ⚠'}.\nJardín Plaza: ${S.jardin?'ACTIVO — atracción comercial alta':'INACTIVO — zona sin actividad'}.\nTrochas activas: ${trN}/3 ${trN>0?'⚠ flujo ilegal presente':''}\nRío Pamplonita: ${S.rivers.p==='d'?'⚠ DESBORDADO':S.rivers.p==='s'?'SECO':'normal'}.\nRío Táchira: ${S.rivers.t==='d'?'⚠ DESBORDADO':S.rivers.t==='s'?'SECO':'normal'}.\nVías principales: Anillo vial ${esPico?'SATURADO':'activo'} | Vía Ureña ${S.frontera?esPico?'SATURADA':'activa':'REDUCIDA ↓'}.\nInseguridad: ${S.ind.ins.toUpperCase()}. Autoridades: ${S.ind.au.toUpperCase()}.
+Yukpas: ${S.yukpas?'⚠ ASENTAMIENTO ACTIVO — Foco de enfermedades. Salud pública: '+S.ind.sp.toUpperCase():'sin actividad'}.`;
+}
+
+function sendMsg(){
+  const inp = document.getElementById('inp');
+  const txt = inp.value.trim(); if(!txt) return;
+  inp.value = '';
+  addMsg('usr', `[${fh(S.hour)}] ${txt}`);
+  addEvent(txt.substring(0,28).toUpperCase()+'...');
+  addMsg('sim', processChange(txt), true);
+}
+
+
+/* ═══════════════════════════════════════════════════════
+   FLOW ENGINE v9 — Canvas 2D + Segments + Checkpoints
+   Zero SVG DOM mutation. All icons drawn on <canvas>.
+   Roundtrip routes: no teleportation.
+   ═══════════════════════════════════════════════════════ */
+(function(){
+'use strict';
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+/* ── 1. PATH SAMPLING ── */
+const _mSvg = document.createElementNS(SVG_NS,'svg');
+_mSvg.style.cssText='position:absolute;width:0;height:0;overflow:hidden;pointer-events:none';
+document.body.appendChild(_mSvg);
+const _mP = document.createElementNS(SVG_NS,'path');
+_mSvg.appendChild(_mP);
+const NSAMP = 128;
+const _SC = new Map();
+function samp(d){
+  if(_SC.has(d)) return _SC.get(d);
+  _mP.setAttribute('d',d);
+  const L=_mP.getTotalLength(), a=new Float32Array(NSAMP*2);
+  for(let i=0;i<NSAMP;i++){const p=_mP.getPointAtLength(i/(NSAMP-1)*L);a[i*2]=p.x;a[i*2+1]=p.y;}
+  _SC.set(d,a); return a;
+}
+function lerp(a,f){
+  f=Math.max(0,Math.min(1,f));
+  const idx=f*(NSAMP-1),lo=Math.floor(idx),hi=Math.min(lo+1,NSAMP-1),t=idx-lo;
+  return [a[lo*2]+(a[hi*2]-a[lo*2])*t, a[lo*2+1]+(a[hi*2+1]-a[lo*2+1])*t];
+}
+
+/* ── 2. SEGMENTS ── */
+const SEG={
+  'ven-puente':'M 1919 283 L 1447 300',
+  'puente-ven':'M 1447 300 L 1919 283',
+  'puente-frontera-rotonda':'M 1447 300 Q 1300 318 1200 421 Q 1100 490 1050 512 Q 1020 535 1024 560',
+  'rotonda-frontera-puente':'M 1024 560 Q 1020 535 1050 512 Q 1100 490 1200 421 Q 1300 318 1447 300',
+  'puente-trocha1-rotonda':'M 1447 300 Q 1350 250 1219 190 Q 1100 250 1024 560',
+  'puente-trocha2-rotonda':'M 1447 300 Q 1370 275 1252 249 Q 1120 300 1024 560',
+  'puente-trocha3-rotonda':'M 1447 300 Q 1420 420 1396 552 Q 1200 560 1024 560',
+  'rotonda-trocha1-puente':'M 1024 560 Q 1100 250 1219 190 Q 1350 250 1447 300',
+  'rotonda-trocha2-puente':'M 1024 560 Q 1120 300 1252 249 Q 1370 275 1447 300',
+  'rotonda-trocha3-puente':'M 1024 560 Q 1200 560 1396 552 Q 1420 420 1447 300',
+  // Rotonda antihoraria: P3→P4→P1→P2→P3
+  // P3=Ureña  P4=Jardín  P2=Boconó  P1=Interior(futuro)
+  // Ureña(P3) → Jardín(P4): 1 arco P3→P4
+  'rotonda-jardin':'M 1024 560 Q 1010 555 986 565 L 878 458 L 800 396 L 481 119 L 380 215',
+  // Jardín(P4) → Ureña(P3): 3 arcos P4→P1→P2→P3
+  'jardin-rotonda':'M 380 215 L 481 119 L 800 396 L 878 458 L 986 565 Q 975 585 976 606 Q 990 610 1015 599 Q 1030 580 1024 560',
+  // Ureña(P3) → Boconó(P2): 3 arcos P3→P4→P1→P2
+  'rotonda-bocono':'M 1024 560 Q 1010 555 986 565 Q 975 585 976 606 Q 990 610 1015 599 L 1050 644 L 1070 867 L 1051 984 L 1070 1054',
+  // Boconó(P2) → Ureña(P3): 1 arco P2→P3
+  'bocono-rotonda':'M 1070 1054 L 1051 984 L 1070 867 L 1050 644 L 1015 599 Q 1030 580 1024 560',
+  // Ureña(P3) → Interior(P1): 2 arcos P3→P4→P1 + ruta al interior
+  'rotonda-interior':'M 1024 560 Q 1010 555 986 565 Q 975 585 976 606 L 834 752 L 512 1054',
+  // Interior → Ureña(P3): ruta al P1 + 2 arcos P1→P2→P3
+  'interior-rotonda':'M 512 1054 L 834 752 L 976 606 Q 990 610 1015 599 Q 1030 580 1024 560',
+  // Rotonda → Gazapa: rotonda P3→P4 + anillo hasta (800,396) + ruta Gazapa
+  'rotonda-gazapa':'M 1024 560 Q 1010 555 986 565 L 878 458 L 800 396 L 643 548 L 521 669 L 481 696 L 422 714 L 93 779 L 1 798',
+  // Gazapa → Rotonda: ruta inversa
+  'gazapa-rotonda':'M 1 798 L 93 779 L 422 714 L 481 696 L 521 669 L 643 548 L 800 396 L 878 458 L 986 565 Q 975 585 976 606 Q 990 610 1015 599 Q 1030 580 1024 560'
+};
+for(const k in SEG) samp(SEG[k]);
+
+// Compute actual path length from pre-sampled points
+function pathLen(arr){
+  let len=0;
+  for(let i=1;i<NSAMP;i++){
+    const dx=arr[i*2]-arr[(i-1)*2], dy=arr[i*2+1]-arr[(i-1)*2+1];
+    len+=Math.sqrt(dx*dx+dy*dy);
+  }
+  return len;
+}
+// Uniform speed: all icons move at same px/s
+const BASE_SPEED = 130; // px per second
+const _segDurs = {};
+for(const k in SEG){
+  const len = pathLen(_SC.get(SEG[k]));
+  _segDurs[k] = (len / BASE_SPEED) * 1000; // ms
+}
+
+/* ── 3. ICON COLORS & SHAPES ── */
+const COLORS={col:['#00bfff','#005f7f'],ven:['#ffcf00','#b38f00'],yuk:['#a86767','#6b3a3a'],ext:['#b44dff','#7a2db8']};
+// draw funcs on ctx at (0,0)
+function drawCol(ctx,r){ctx.beginPath();ctx.arc(0,0,r,0,6.283);ctx.fill();ctx.stroke();}
+function drawVen(ctx,s){ctx.beginPath();ctx.moveTo(0,-s);ctx.lineTo(s*0.86,s*0.6);ctx.lineTo(-s*0.86,s*0.6);ctx.closePath();ctx.fill();ctx.stroke();}
+function drawExt(ctx,s){ctx.beginPath();ctx.moveTo(0,-s);ctx.lineTo(s*0.78,0);ctx.lineTo(0,s);ctx.lineTo(-s*0.78,0);ctx.closePath();ctx.fill();ctx.stroke();}
+function drawYuk(ctx,r){ctx.beginPath();ctx.arc(0,0,r,0,6.283);ctx.fill();ctx.stroke();}
+
+/* ── 4. CHECKPOINT LOGIC ── */
+// Round-robin counter for distributing icons across active trochas
+let _trochaRR = 0;
+function pickTrocha(){
+  const activas = [1,2,3].filter(t => S.trochas[t]);
+  if(activas.length === 0) return 0;
+  const pick = activas[_trochaRR % activas.length];
+  _trochaRR++;
+  return pick;
+}
+const R=Math.random; window.R=R;
+
+function _resolveNextRaw(ic, seg){
+  const isYuk=ic.pop==='yuk', ft=ic.fixedTrocha, isContra=ic.isContra;
+  // Helper: elegir destino disponible en la rotonda (excluye origen)
+  function pickDest(exclude){
+    const opts=[];
+    if(S.jardin && exclude!=='jardin') opts.push('rotonda-jardin');
+    if(S.viaBocono && exclude!=='bocono') opts.push('rotonda-bocono');
+    if(S.viaInterior && exclude!=='interior') opts.push('rotonda-interior');
+    if(S.viaGazapa && exclude!=='gazapa') opts.push('rotonda-gazapa');
+    if(opts.length===0) return 'rotonda-jardin';
+    return opts[Math.floor(R()*opts.length)];
+  }
+  switch(seg){
+    case 'ven-puente':{
+      if(isContra) return ft?`puente-trocha${ft}-rotonda`:null;
+      if(S.frontera&&!ft){
+        return R()<0.3 ? 'puente-ven' : 'puente-frontera-rotonda';
+      }
+      if(ft&&!S.frontera&&S.trochas[ft]) return `puente-trocha${ft}-rotonda`;
+      if(!S.frontera){
+        const t=pickTrocha();
+        if(t) return R()<0.3 ? 'puente-ven' : `puente-trocha${t}-rotonda`;
+      }
+      if(S.frontera) return R()<0.3 ? 'puente-ven' : 'puente-frontera-rotonda';
+      return 'puente-ven';
+    }
+    case 'puente-frontera-rotonda':case 'puente-trocha1-rotonda':case 'puente-trocha2-rotonda':case 'puente-trocha3-rotonda':{
+      if(isContra||ic.crossOnly) return null;
+      if(isYuk){
+        // Yukpas van a destinos disponibles (preferencia Jardín > Gazapa > otros)
+        const yukDests=[];
+        if(S.jardin) yukDests.push('rotonda-jardin','rotonda-jardin');
+        if(S.viaGazapa) yukDests.push('rotonda-gazapa');
+        if(S.viaBocono) yukDests.push('rotonda-bocono');
+        if(S.viaInterior) yukDests.push('rotonda-interior');
+        if(yukDests.length===0) return null;
+        return yukDests[Math.floor(R()*yukDests.length)];
+      }
+      // Íconos con destino fijo Boconó
+      const toBoc = ic._startSeg==='bocono-rotonda' || ic.gid.startsWith('fp-bocono');
+      if(toBoc) return S.viaBocono ? 'rotonda-bocono' : pickDest('bocono');
+      // Íconos con destino fijo Interior
+      const toInt = ic._startSeg==='interior-rotonda' || ic.gid.startsWith('fp-interior');
+      if(toInt) return S.viaInterior ? 'rotonda-interior' : pickDest('interior');
+      // Íconos con destino fijo Gazapa
+      const toGaz = ic._startSeg==='gazapa-rotonda' || ic.gid.startsWith('fp-gazapa');
+      if(toGaz) return S.viaGazapa ? 'rotonda-gazapa' : pickDest('gazapa');
+      // Distribución general — balanceada
+      const dests=[];
+      if(S.jardin) dests.push('rotonda-jardin','rotonda-jardin');
+      if(S.viaBocono) dests.push('rotonda-bocono','rotonda-bocono');
+      if(S.viaInterior) dests.push('rotonda-interior');
+      if(S.viaGazapa) dests.push('rotonda-gazapa');
+      if(dests.length===0) return 'rotonda-jardin';
+      return dests[Math.floor(R()*dests.length)];
+    }
+    case 'rotonda-jardin': return 'jardin-rotonda';
+    case 'jardin-rotonda':{
+      // Locales
+      if(ic.localRoute && ic.gid==='fp-local-jb') return S.viaBocono ? 'rotonda-bocono' : 'rotonda-jardin';
+      if(ic.localRoute && ic.gid==='fp-local-ji') return S.viaInterior ? 'rotonda-interior' : 'rotonda-jardin';
+      if(ic.localRoute && ic.gid==='fp-local-jg') return S.viaGazapa ? 'rotonda-gazapa' : 'rotonda-jardin';
+      if(ic.localRoute && ic.gid==='fp-local-gj') return S.viaGazapa ? 'rotonda-gazapa' : 'rotonda-jardin';
+      if(S.frontera&&!ft){
+        const r=R();
+        if(r<0.08 && S.viaInterior) return 'rotonda-interior';
+        if(r<0.15 && S.viaGazapa) return 'rotonda-gazapa';
+        if(r<0.2) return 'rotonda-jardin';
+        return 'rotonda-frontera-puente';
+      }
+      if(!S.frontera){
+        const t=pickTrocha();
+        if(t) return R()<0.3 ? 'rotonda-jardin' : `rotonda-trocha${t}-puente`;
+        // Sin frontera ni trochas: buscar alternativa
+        if(S.viaBocono) return 'rotonda-bocono';
+        if(S.viaInterior) return 'rotonda-interior';
+        if(S.viaGazapa) return 'rotonda-gazapa';
+      }
+      return 'rotonda-jardin';
+    }
+    case 'rotonda-bocono':{
+      // Vía cerrada: ícono no puede pasar, redirigir
+      if(!S.viaBocono){
+        // Buscar alternativa desde la rotonda
+        if(S.frontera) return 'rotonda-frontera-puente';
+        const t=pickTrocha();
+        if(t) return `rotonda-trocha${t}-puente`;
+        if(S.jardin) return 'rotonda-jardin';
+        if(S.viaInterior) return 'rotonda-interior';
+        return null; // sin salida
+      }
+      return 'bocono-rotonda';
+    }
+    case 'bocono-rotonda':{
+      // Si la vía se cerró mientras estaba en tránsito: devolverse
+      if(!S.viaBocono){
+        if(S.jardin) return 'rotonda-jardin';
+        if(S.viaInterior) return 'rotonda-interior';
+        if(S.frontera) return 'rotonda-frontera-puente';
+        const t=pickTrocha();
+        if(t) return `rotonda-trocha${t}-puente`;
+        return 'rotonda-bocono'; // queda atrapado temporalmente
+      }
+      // Locales
+      if(ic.localRoute && ic.gid==='fp-local-bj') return S.jardin ? 'rotonda-jardin' : 'rotonda-bocono';
+      if(ic.localRoute && ic.gid==='fp-local-bi') return S.viaInterior ? 'rotonda-interior' : 'rotonda-bocono';
+      if(S.frontera&&!ft){
+        const r=R();
+        if(r<0.1 && S.viaInterior) return 'rotonda-interior';
+        if(r<0.2) return 'rotonda-bocono';
+        return 'rotonda-frontera-puente';
+      }
+      if(!S.frontera){
+        const t=pickTrocha();
+        if(t) return R()<0.3 ? 'rotonda-bocono' : `rotonda-trocha${t}-puente`;
+        if(S.jardin) return 'rotonda-jardin';
+        if(S.viaInterior) return 'rotonda-interior';
+        if(S.viaGazapa) return 'rotonda-gazapa';
+      }
+      return 'rotonda-bocono';
+    }
+    case 'rotonda-frontera-puente':case 'rotonda-trocha1-puente':case 'rotonda-trocha2-puente':case 'rotonda-trocha3-puente':
+      // Evento activo: 99% no van a Venezuela, redirigen en rotonda
+      return 'puente-ven';
+    case 'puente-ven':
+      return 'ven-puente';
+    case 'rotonda-interior':{
+      // Vía cerrada: ícono no puede pasar, redirigir
+      if(!S.viaInterior){
+        if(S.frontera) return 'rotonda-frontera-puente';
+        const t=pickTrocha();
+        if(t) return `rotonda-trocha${t}-puente`;
+        if(S.jardin) return 'rotonda-jardin';
+        if(S.viaBocono) return 'rotonda-bocono';
+        return null;
+      }
+      return 'interior-rotonda';
+    }
+    case 'interior-rotonda':{
+      // Si la vía se cerró mientras estaba en tránsito: devolverse
+      if(!S.viaInterior){
+        if(S.jardin) return 'rotonda-jardin';
+        if(S.viaBocono) return 'rotonda-bocono';
+        if(S.frontera) return 'rotonda-frontera-puente';
+        const t=pickTrocha();
+        if(t) return `rotonda-trocha${t}-puente`;
+        return 'rotonda-interior';
+      }
+      // Locales
+      if(ic.localRoute && ic.gid==='fp-local-ij') return S.jardin ? 'rotonda-jardin' : 'rotonda-interior';
+      if(ic.localRoute && ic.gid==='fp-local-ib') return S.viaBocono ? 'rotonda-bocono' : 'rotonda-interior';
+      // Hacia Venezuela
+      if(S.frontera&&!ft) return R()<0.1 ? 'rotonda-interior' : 'rotonda-frontera-puente';
+      if(!S.frontera){
+        const t=pickTrocha();
+        if(t) return R()<0.3 ? 'rotonda-interior' : `rotonda-trocha${t}-puente`;
+        if(S.jardin) return 'rotonda-jardin';
+        if(S.viaBocono) return 'rotonda-bocono';
+        if(S.viaGazapa) return 'rotonda-gazapa';
+      }
+      return 'rotonda-interior';
+    }
+    case 'rotonda-gazapa':{
+      if(!S.viaGazapa){
+        if(S.frontera) return 'rotonda-frontera-puente';
+        const t=pickTrocha();
+        if(t) return `rotonda-trocha${t}-puente`;
+        if(S.jardin) return 'rotonda-jardin';
+        if(S.viaBocono) return 'rotonda-bocono';
+        if(S.viaInterior) return 'rotonda-interior';
+        return null;
+      }
+      return 'gazapa-rotonda';
+    }
+    case 'gazapa-rotonda':{
+      if(!S.viaGazapa){
+        if(S.jardin) return 'rotonda-jardin';
+        if(S.viaBocono) return 'rotonda-bocono';
+        if(S.viaInterior) return 'rotonda-interior';
+        if(S.frontera) return 'rotonda-frontera-puente';
+        const t=pickTrocha();
+        if(t) return `rotonda-trocha${t}-puente`;
+        return 'rotonda-gazapa';
+      }
+      // Locales Gazapa→Jardín
+      if(ic.localRoute && ic.gid==='fp-local-gj') return S.jardin ? 'rotonda-jardin' : 'rotonda-gazapa';
+      // Locales Jardín→Gazapa (vuelta)
+      if(ic.localRoute && ic.gid==='fp-local-jg') return S.jardin ? 'rotonda-jardin' : 'rotonda-gazapa';
+      // Desde Gazapa hacia Venezuela
+      if(S.frontera&&!ft) return R()<0.1 ? 'rotonda-gazapa' : 'rotonda-frontera-puente';
+      if(!S.frontera){
+        const t=pickTrocha();
+        if(t) return R()<0.3 ? 'rotonda-gazapa' : `rotonda-trocha${t}-puente`;
+        if(S.jardin) return 'rotonda-jardin';
+        if(S.viaBocono) return 'rotonda-bocono';
+        if(S.viaInterior) return 'rotonda-interior';
+      }
+      return 'rotonda-gazapa';
+    }
+    default: return null;
+  }
+}
+
+// Wrapper: durante evento activo, modificar rutas
+const _VEN_SEGS_ROTONDA = ['rotonda-frontera-puente','rotonda-trocha1-puente','rotonda-trocha2-puente','rotonda-trocha3-puente'];
+const _ROTONDA_DESTINOS = ['rotonda-interior','rotonda-bocono','rotonda-jardin','rotonda-frontera-puente','rotonda-trocha1-puente','rotonda-trocha2-puente','rotonda-trocha3-puente'];
+function resolveNext(ic, seg){
+  const result = _resolveNextRaw(ic, seg);
+  // Durante evento crisis-venezuela: 99% no sale hacia Venezuela
+  if(window._activeEvent==='crisis-venezuela' && result){
+    if(_VEN_SEGS_ROTONDA.includes(result) && R()>0.01){
+      const opts=[];
+      if(S.jardin) opts.push('rotonda-jardin');
+      if(S.viaBocono) opts.push('rotonda-bocono');
+      if(S.viaInterior) opts.push('rotonda-interior');
+      if(S.viaGazapa) opts.push('rotonda-gazapa');
+      return opts.length>0 ? opts[Math.floor(R()*opts.length)] : 'rotonda-jardin';
+    }
+  }
+  // Durante evento paro-interior: tráfico desviado
+  if(window._activeEvent==='paro-interior' && result){
+    // Interior siempre redirigido
+    if(result==='rotonda-interior'){
+      const r=R();
+      if(r<0.55) return 'rotonda-gazapa';
+      if(r<0.80) return S.jardin?'rotonda-jardin':'rotonda-gazapa';
+      return S.viaBocono?'rotonda-bocono':'rotonda-gazapa';
+    }
+    // Otros destinos desde rotonda: 55% a Gazapa
+    if(_ROTONDA_DESTINOS.includes(result)){
+      const r=R();
+      if(r<0.55) return 'rotonda-gazapa';
+      if(r<0.70) return S.jardin?'rotonda-jardin':result;
+      if(r<0.85) return S.viaBocono?'rotonda-bocono':result;
+    }
+  }
+  return result;
+}
+
+/* ── 5. ICON POOL ── */
+const ICONS=[];
+const GROUPS={}; // gid → {visible:bool, icons:[]}
+
+function addIcon(gid, pop, toVen, pathD, dur, delay, flags){
+  // Classify path into starting segment
+  const sV=pathD.startsWith('M 1919'), sJ=pathD.startsWith('M 380'), sB=pathD.startsWith('M 1070 1054'), sI=pathD.startsWith('M 512 1054'), sG=pathD.startsWith('M 1 798');
+  const eR=pathD.endsWith('1024 560');
+  let tr=0;
+  if(pathD.includes('1219 190'))tr=1;else if(pathD.includes('1252 249'))tr=2;else if(pathD.includes('1396 552'))tr=3;
+  const cross=tr?`puente-trocha${tr}-rotonda`:'puente-frontera-rotonda';
+
+  let startSeg;
+  if(sV) startSeg='ven-puente';
+  else if(sJ) startSeg='jardin-rotonda';
+  else if(sB) startSeg='bocono-rotonda';
+  else if(sI) startSeg='interior-rotonda';
+  else if(sG) startSeg='gazapa-rotonda';
+  else startSeg='ven-puente';
+
+  const crossOnly=sV&&eR;
+  const tMatch=gid.match(/trocha(\d)/);
+  const fixedTrocha=tMatch?+tMatch[1]:0;
+  const isContra=gid.startsWith('fv-contra-');
+
+  const ic={
+    gid, pop, toVen, 
+    seg:startSeg, samples:_SC.get(SEG[startSeg]),
+    dur:_segDurs[startSeg]||4000, progress:0,
+    fixedTrocha, isContra, crossOnly,
+    yukJardin:flags.yukJardin||false,
+    localRoute:flags.localRoute||false,
+    floodHide:flags.floodHide||false,
+    floodExtra:flags.floodExtra||false,
+    dryExtra:flags.dryExtra||false,
+    _visHidden: (flags.floodExtra||false) || (flags.dryExtra||false),
+    _parked:false, _spawnDelay:0,
+    x:0, y:0
+  };
+  ic._startSeg = startSeg;
+  // Set initial position at spawn point
+  const p=lerp(ic.samples, 0);
+  ic.x=p[0]; ic.y=p[1];
+  
+  ICONS.push(ic);
+  if(!GROUPS[gid]) GROUPS[gid]={active:false, icons:[]};
+  GROUPS[gid].icons.push(ic);
+  return ic;
+}
+
+/* ── 6. POPULATE FROM CATALOG ── */
+function populateIcons(){
+  // fv-urena-ven (frontera abierta, sin jardín: ven→bocono)
+  const formalIn='M 1919 283 L 1447 300 Q 1300 318 1200 421 Q 1100 490 1050 512 Q 1020 535 1024 560 Q 1030 580 1015 599 L 1050 644 L 1070 867 L 1051 984 L 1070 1054';
+  const formalOut='M 1070 1054 L 1051 984 L 1070 867 L 1050 644 L 976 606 Q 975 585 986 565 Q 1010 555 1024 560 Q 1020 535 1050 512 Q 1100 490 1200 421 Q 1300 318 1447 300 L 1919 283';
+  const formalJIn='M 1919 283 L 1447 300 Q 1300 318 1200 421 Q 1100 490 1050 512 Q 1020 535 1024 560 Q 1030 580 1015 599 Q 990 610 976 606 Q 975 585 986 565 L 878 458 L 800 396 L 481 119 L 380 215';
+  const formalJOut='M 380 215 L 481 119 L 800 396 L 878 458 L 986 565 Q 1010 555 1024 560 Q 1020 535 1050 512 Q 1100 490 1200 421 Q 1300 318 1447 300 L 1919 283';
+
+  // fv-urena-ven
+  addIcon('fv-urena-ven','ven',false,formalIn,14,0,{});
+  addIcon('fv-urena-ven','ven',false,formalIn,14,-3.3,{});
+  addIcon('fv-urena-ven','ven',false,formalIn,14,-7,{});
+  addIcon('fv-urena-ven','ext',false,formalIn,15,-5,{});
+  // fv-urena-col
+  addIcon('fv-urena-col','col',true,formalOut,14,0,{});
+  addIcon('fv-urena-col','col',true,formalOut,14,-3.3,{});
+  addIcon('fv-urena-col','col',true,formalOut,14,-7,{});
+  addIcon('fv-urena-col','ext',true,formalOut,15,-10,{});
+  // fv-yukpa-formal
+  addIcon('fv-yukpa-formal','yuk',false,formalIn,14,-2.5,{});
+  addIcon('fv-yukpa-formal','yuk',false,formalJIn,14,-4,{yukJardin:true});
+  addIcon('fv-yukpa-formal','yuk',true,formalJOut,14,-9,{yukJardin:true});
+
+  // Trochas (trocha1/2/3)
+  function addTrochaGroup(n, trPath, trPathJ, trPathB, trOutJ, trOutB){
+    const gid='fv-trocha'+n+'-pop';
+    addIcon(gid,'ven',false,trPathJ,14,0,{});
+    addIcon(gid,'ven',false,trPathJ,14,-4.7,{});
+    addIcon(gid,'ven',false,trPathJ,14,-9.3,{floodHide:true});
+    addIcon(gid,'ven',false,trPathJ,14,-11.5,{floodExtra:true});
+    addIcon(gid,'col',true,trOutJ,14,-3,{});
+    addIcon(gid,'ext',false,trPathJ,15,-7,{floodHide:true});
+    addIcon(gid,'ven',false,trPathB,14,-2,{});
+    addIcon(gid,'col',true,trOutB,14,-7,{});
+  }
+  // Trocha 1
+  addTrochaGroup(1,
+    'M 1919 283 L 1447 300 Q 1350 250 1219 190 Q 1100 250 1024 560',
+    'M 1919 283 L 1447 300 Q 1350 250 1219 190 Q 1100 250 1024 560 Q 1030 580 1015 599 Q 990 610 976 606 Q 975 585 986 565 L 878 458 L 800 396 L 481 119 L 380 215',
+    'M 1919 283 L 1447 300 Q 1350 250 1219 190 Q 1100 250 1024 560 Q 1030 580 1015 599 L 1050 644 L 1070 867 L 1051 984 L 1070 1054',
+    'M 380 215 L 481 119 L 800 396 L 878 458 L 986 565 Q 1010 555 1024 560 Q 1100 250 1219 190 Q 1350 250 1447 300 L 1919 283',
+    'M 1070 1054 L 1051 984 L 1070 867 L 1050 644 L 976 606 Q 975 585 986 565 Q 1010 555 1024 560 Q 1100 250 1219 190 Q 1350 250 1447 300 L 1919 283');
+  // Trocha 2
+  addTrochaGroup(2,
+    'M 1919 283 L 1447 300 Q 1370 275 1252 249 Q 1120 300 1024 560',
+    'M 1919 283 L 1447 300 Q 1370 275 1252 249 Q 1120 300 1024 560 Q 1030 580 1015 599 Q 990 610 976 606 Q 975 585 986 565 L 878 458 L 800 396 L 481 119 L 380 215',
+    'M 1919 283 L 1447 300 Q 1370 275 1252 249 Q 1120 300 1024 560 Q 1030 580 1015 599 L 1050 644 L 1070 867 L 1051 984 L 1070 1054',
+    'M 380 215 L 481 119 L 800 396 L 878 458 L 986 565 Q 1010 555 1024 560 Q 1120 300 1252 249 Q 1370 275 1447 300 L 1919 283',
+    'M 1070 1054 L 1051 984 L 1070 867 L 1050 644 L 976 606 Q 975 585 986 565 Q 1010 555 1024 560 Q 1120 300 1252 249 Q 1370 275 1447 300 L 1919 283');
+  // Trocha 3
+  addTrochaGroup(3,
+    'M 1919 283 L 1447 300 Q 1420 420 1396 552 Q 1200 560 1024 560',
+    'M 1919 283 L 1447 300 Q 1420 420 1396 552 Q 1200 560 1024 560 Q 1030 580 1015 599 Q 990 610 976 606 Q 975 585 986 565 L 878 458 L 800 396 L 481 119 L 380 215',
+    'M 1919 283 L 1447 300 Q 1420 420 1396 552 Q 1200 560 1024 560 Q 1030 580 1015 599 L 1050 644 L 1070 867 L 1051 984 L 1070 1054',
+    'M 380 215 L 481 119 L 800 396 L 878 458 L 986 565 Q 1010 555 1024 560 Q 1200 560 1396 552 Q 1420 420 1447 300 L 1919 283',
+    'M 1070 1054 L 1051 984 L 1070 867 L 1050 644 L 976 606 Q 975 585 986 565 Q 1010 555 1024 560 Q 1200 560 1396 552 Q 1420 420 1447 300 L 1919 283');
+
+  // Yukpa trochas
+  [1,2,3].forEach(n=>{
+    const gid='fv-yukpa-trocha'+n;
+    const cross='M 1919 283 L 1447 300 Q '+(n===1?'1350 250 1219 190 Q 1100 250':n===2?'1370 275 1252 249 Q 1120 300':'1420 420 1396 552 Q 1200 560')+' 1024 560';
+    const full=cross+' Q 1030 580 1015 599 Q 990 610 976 606 Q 975 585 986 565 L 878 458 L 800 396 L 481 119 L 380 215';
+    const ret='M 380 215 L 481 119 L 800 396 L 878 458 L 986 565 Q 1010 555 1024 560 Q '+(n===1?'1100 250 1219 190 Q 1350 250':n===2?'1120 300 1252 249 Q 1370 275':'1200 560 1396 552 Q 1420 420')+' 1447 300 L 1919 283';
+    addIcon(gid,'yuk',false,cross,8.4,0,{});
+    addIcon(gid,'yuk',false,full,13,-1.5-(n-1)*1.5,{yukJardin:true});
+    addIcon(gid,'yuk',true,ret,13,-5-(n-1)*2,{yukJardin:true});
+  });
+
+  // Contrabando
+  [1,2,3].forEach(n=>{
+    const gid='fv-contra-trocha'+n;
+    const cross='M 1919 283 L 1447 300 Q '+(n===1?'1350 250 1219 190 Q 1100 250':n===2?'1370 275 1252 249 Q 1120 300':'1420 420 1396 552 Q 1200 560')+' 1024 560';
+    addIcon(gid,'yuk',false,cross,10.6,0,{});
+    addIcon(gid,'ven',false,cross,10.6,-0.35,{});
+    addIcon(gid,'yuk',false,cross,10.6,-0.7,{});
+    if(n<3){
+      addIcon(gid,n===1?'col':'ext',false,cross,10.6,-5.5,{});
+      addIcon(gid,'yuk',false,cross,10.6,-5.15,{});
+    }
+  });
+
+  // fp-jardin-a/ven
+  [0,-5.3,-10.6].forEach(d=>addIcon('fp-jardin-a','ven',false,formalJIn,16,d,{}));
+  [-2.7,-8].forEach(d=>addIcon('fp-jardin-a','col',false,formalJIn,16,d,{}));
+  addIcon('fp-jardin-a','ext',false,formalJIn,17,-12.5,{});
+  [-1.5,-9].forEach(d=>addIcon('fp-jardin-ven','ven',true,formalJOut,16,d,{}));
+  [-5,-12.5].forEach(d=>addIcon('fp-jardin-ven','col',true,formalJOut,16,d,{}));
+  addIcon('fp-jardin-ven','ext',true,formalJOut,17,-7,{});
+
+  // fp-bocono-a/ven
+  [0,-5.3,-10.6].forEach(d=>addIcon('fp-bocono-a','ven',false,formalIn,16,d,{}));
+  [-2.7,-8].forEach(d=>addIcon('fp-bocono-a','col',false,formalIn,16,d,{}));
+  addIcon('fp-bocono-a','ext',false,formalIn,17,-12.5,{});
+  [-1.5,-9].forEach(d=>addIcon('fp-bocono-ven','ven',true,formalOut,16,d,{}));
+  [-5,-12.5].forEach(d=>addIcon('fp-bocono-ven','col',true,formalOut,16,d,{}));
+  addIcon('fp-bocono-ven','ext',true,formalOut,17,-7,{});
+
+  // fp-local-jb: Jardín → Boconó (local, no cruza frontera)
+  const localJB='M 380 215 L 481 119 L 800 396 L 878 458 L 986 565 Q 975 585 976 606 Q 990 610 1015 599 L 1050 644 L 1070 867 L 1051 984 L 1070 1054';
+  [0,-4,-8].forEach(d=>addIcon('fp-local-jb','col',false,localJB,16,d,{localRoute:true}));
+  addIcon('fp-local-jb','col',false,localJB,16,-12,{localRoute:true});
+
+  // fp-local-bj: Boconó → Jardín (local, no cruza frontera)
+  const localBJ='M 1070 1054 L 1051 984 L 1070 867 L 1050 644 L 1015 599 Q 1030 580 1024 560 Q 1010 555 986 565 L 878 458 L 800 396 L 481 119 L 380 215';
+  [0,-4,-8].forEach(d=>addIcon('fp-local-bj','col',false,localBJ,16,d,{localRoute:true}));
+  addIcon('fp-local-bj','col',false,localBJ,16,-12,{localRoute:true});
+
+  // fp-interior-a: Venezuela → Frontera → rotonda → Interior
+  const interiorIn='M 1919 283 L 1447 300 Q 1300 318 1200 421 Q 1100 490 1050 512 Q 1020 535 1024 560 Q 1010 555 986 565 Q 975 585 976 606 L 834 752 L 512 1054';
+  [0,-5,-10].forEach(d=>addIcon('fp-interior-a','ven',false,interiorIn,16,d,{}));
+  [-3,-8].forEach(d=>addIcon('fp-interior-a','col',false,interiorIn,16,d,{}));
+  addIcon('fp-interior-a','ext',false,interiorIn,17,-13,{});
+
+  // fp-interior-ven: Interior → rotonda → Frontera → Venezuela
+  const interiorOut='M 512 1054 L 834 752 L 976 606 Q 990 610 1015 599 Q 1030 580 1024 560 Q 1020 535 1050 512 Q 1100 490 1200 421 Q 1300 318 1447 300 L 1919 283';
+  [-1,-6].forEach(d=>addIcon('fp-interior-ven','ven',true,interiorOut,16,d,{}));
+  [-3,-9].forEach(d=>addIcon('fp-interior-ven','col',true,interiorOut,16,d,{}));
+  addIcon('fp-interior-ven','ext',true,interiorOut,17,-12,{});
+
+  // fp-local-ji: Jardín → Interior (local)
+  const localJI='M 380 215 L 481 119 L 800 396 L 878 458 L 986 565 Q 975 585 976 606 L 834 752 L 512 1054';
+  [0,-5,-10].forEach(d=>addIcon('fp-local-ji','col',false,localJI,16,d,{localRoute:true}));
+
+  // fp-local-ij: Interior → Jardín (local)
+  const localIJ='M 512 1054 L 834 752 L 976 606 Q 990 610 1015 599 Q 1030 580 1024 560 Q 1010 555 986 565 L 878 458 L 800 396 L 481 119 L 380 215';
+  [0,-5,-10].forEach(d=>addIcon('fp-local-ij','col',false,localIJ,16,d,{localRoute:true}));
+
+  // fp-local-bi: Boconó → Interior (local)
+  const localBI='M 1070 1054 L 1051 984 L 1070 867 L 1050 644 L 1015 599 Q 1030 580 1024 560 Q 1010 555 986 565 Q 975 585 976 606 L 834 752 L 512 1054';
+  [0,-5,-10].forEach(d=>addIcon('fp-local-bi','col',false,localBI,16,d,{localRoute:true}));
+
+  // fp-local-ib: Interior → Boconó (local)
+  const localIB='M 512 1054 L 834 752 L 976 606 Q 990 610 1015 599 L 1050 644 L 1070 867 L 1051 984 L 1070 1054';
+  [0,-5,-10].forEach(d=>addIcon('fp-local-ib','col',false,localIB,16,d,{localRoute:true}));
+
+  // fp-gazapa-a: Venezuela → Frontera → rotonda → Gazapa
+  const gazapaIn='M 1919 283 L 1447 300 Q 1300 318 1200 421 Q 1100 490 1050 512 Q 1020 535 1024 560 Q 1010 555 986 565 L 878 458 L 800 396 L 643 548 L 521 669 L 481 696 L 422 714 L 93 779 L 1 798';
+  [0,-5,-10].forEach(d=>addIcon('fp-gazapa-a','ven',false,gazapaIn,16,d,{}));
+  [-3,-8].forEach(d=>addIcon('fp-gazapa-a','col',false,gazapaIn,16,d,{}));
+  addIcon('fp-gazapa-a','ext',false,gazapaIn,17,-13,{});
+
+  // fp-gazapa-ven: Gazapa → rotonda → Frontera → Venezuela
+  const gazapaOut='M 1 798 L 93 779 L 422 714 L 481 696 L 521 669 L 643 548 L 800 396 L 878 458 L 986 565 Q 975 585 976 606 Q 990 610 1015 599 Q 1030 580 1024 560 Q 1020 535 1050 512 Q 1100 490 1200 421 Q 1300 318 1447 300 L 1919 283';
+  [-1,-6].forEach(d=>addIcon('fp-gazapa-ven','ven',true,gazapaOut,16,d,{}));
+  [-3,-9].forEach(d=>addIcon('fp-gazapa-ven','col',true,gazapaOut,16,d,{}));
+  addIcon('fp-gazapa-ven','ext',true,gazapaOut,17,-12,{});
+
+  // fp-local-gj: Gazapa → Jardín (local)
+  const localGJ='M 1 798 L 93 779 L 422 714 L 481 696 L 521 669 L 643 548 L 878 458 L 800 396 L 481 119 L 380 215';
+  [0,-5,-10].forEach(d=>addIcon('fp-local-gj','col',false,localGJ,16,d,{localRoute:true}));
+
+  // fp-local-jg: Jardín → Gazapa (local)
+  const localJG='M 380 215 L 481 119 L 800 396 L 878 458 L 643 548 L 521 669 L 481 696 L 422 714 L 93 779 L 1 798';
+  [0,-5,-10].forEach(d=>addIcon('fp-local-jg','col',false,localJG,16,d,{localRoute:true}));
+
+  // Set initial group visibility
+  for(const gid in GROUPS){
+    const isActive = ['fv-urena-ven','fv-urena-col','fp-jardin-a','fp-jardin-ven','fp-bocono-a','fp-bocono-ven','fp-local-jb','fp-local-bj','fp-interior-a','fp-interior-ven','fp-local-ji','fp-local-ij','fp-local-bi','fp-local-ib','fp-gazapa-a','fp-gazapa-ven','fp-local-gj','fp-local-jg'].includes(gid);
+    GROUPS[gid].active = isActive;
+    if(!isActive){
+      GROUPS[gid].icons.forEach(ic=>{ ic._parked=true; });
+    } else {
+      // Spread icons across entire route so there are no waves
+      // Simulate each icon being at a random point in its full journey
+      const icons = GROUPS[gid].icons;
+      icons.forEach(ic=>{
+        // Walk a random number of segments forward from start
+        let seg = ic._startSeg;
+        const totalSegs = 4 + Math.floor(R()*4); // walk 4-7 segments
+        for(let s=0; s<totalSegs; s++){
+          const nxt = resolveNext(ic, seg);
+          if(nxt && SEG[nxt]) seg = nxt;
+          else break;
+        }
+        ic.seg = seg;
+        ic.samples = _SC.get(SEG[seg]);
+        ic.dur = _segDurs[seg] || 4000;
+        ic.progress = R(); // random point within segment
+        ic._parked = false;
+        ic._spawnDelay = 0;
+        const p = lerp(ic.samples, ic.progress);
+        ic.x = p[0]; ic.y = p[1];
+      });
+    }
+  }
+}
+
+/* ── 7. CANVAS SETUP — match SVG preserveAspectRatio xMidYMid meet ── */
+let cvs, ctx, cW, cH, mapScale, mapOffX, mapOffY;
+function setupCanvas(){
+  cvs = document.getElementById('pop-canvas');
+  if(!cvs) return;
+  const wrap = cvs.parentElement;
+  cW = wrap.clientWidth; cH = wrap.clientHeight;
+  cvs.width = cW; cvs.height = cH;
+  ctx = cvs.getContext('2d');
+  // Match xMidYMid meet: uniform scale, centered
+  const sx = cW / 1919, sy = cH / 1056;
+  mapScale = Math.min(sx, sy);
+  mapOffX = (cW - 1919 * mapScale) / 2;
+  mapOffY = (cH - 1056 * mapScale) / 2;
+}
+
+/* ── 8. DRAW ── */
+function drawIcons(){
+  if(!ctx) return;
+  ctx.clearRect(0,0,cW,cH);
+  for(let i=0,n=ICONS.length;i<n;i++){
+    const ic=ICONS[i];
+    const grp=GROUPS[ic.gid];
+    if(!grp && !ic._focusDest && !ic._isHomeYuk) continue;
+    if(ic._parked) continue;
+    if(ic._visHidden) continue;
+    // Yukpas solo visibles si asentamiento activo
+    if(ic.pop==='yuk' && !S.yukpas) continue;
+
+    const sx=ic.x*mapScale+mapOffX, sy=ic.y*mapScale+mapOffY;
+    const [fill,stroke]=COLORS[ic.pop];
+    ctx.fillStyle=fill; ctx.strokeStyle=stroke; ctx.lineWidth=0.8*mapScale;
+    ctx.save(); ctx.translate(sx,sy);
+    const r=ic.pop==='yuk'?5*mapScale:ic.pop==='ext'?6.5*mapScale:7*mapScale;
+    if(ic.pop==='ven') drawVen(ctx,r);
+    else if(ic.pop==='ext') drawExt(ctx,r);
+    else drawCol(ctx,r);
+    // Sick glow: green border
+    if(ic._sick){
+      ctx.strokeStyle='#66ff66'; ctx.lineWidth=2.2*mapScale;
+      if(ic.pop==='ven') drawVen(ctx,r+1.5*mapScale);
+      else if(ic.pop==='ext') drawExt(ctx,r+1.5*mapScale);
+      else { ctx.beginPath(); ctx.arc(0,0,r+1.5*mapScale,0,6.283); ctx.stroke(); }
+    }
+    ctx.restore();
+  }
+  // Update sick percentage
+  let _sTotal=0, _sSick=0;
+  for(let i=0,n=ICONS.length;i<n;i++){
+    const ic=ICONS[i];
+    if(ic._parked||ic._visHidden) continue;
+    if(ic.pop==='yuk' && !S.yukpas) continue;
+    _sTotal++;
+    if(ic._sick) _sSick++;
+  }
+  const pct=_sTotal>0?Math.round(_sSick/_sTotal*100):0;
+  const el=document.getElementById('sick-pct-text');
+  if(el) el.textContent='ENFERMOS: '+pct+'%';
+}
+
+/* ── 9. TICK ── */
+// Oscillating spawn interval: 1500ms for 3s, then 2500ms for 4s, repeat (7s cycle)
+function _getSpawnInterval(){
+  const cycle = (Date.now() % 7000);
+  const base = cycle < 3000 ? 700 : 1200;
+  return base + R()*300; // add some randomness
+}
+
+let _raf, _last=0;
+function tick(now){
+  _raf=requestAnimationFrame(tick);
+  if(now-_last<42) return;
+  const dt=now-_last; _last=now;
+  if(dt>500) return;
+
+  for(let i=0,n=ICONS.length;i<n;i++){
+    const ic=ICONS[i];
+    const grp=GROUPS[ic.gid];
+    if(!grp) continue;
+    // Spawn delay countdown: icon waits at spawn before starting
+    if(ic._spawnDelay > 0){
+      ic._spawnDelay -= dt;
+      if(ic._spawnDelay <= 0){
+        ic._spawnDelay = 0;
+        ic._parked = false;
+      }
+      continue;
+    }
+    // Paused at spawn: waiting for group to be active
+    if(ic._parked) continue;
+
+    // Desaceleración progresiva cerca de la rotonda
+    // Centro rotonda ~(1000,583), radio de influencia 200px
+    // Factor: 1.0 (lejos) → 0.5 (centro) — transición suave
+    const dx=ic.x-1000, dy=ic.y-583;
+    const dist=Math.sqrt(dx*dx+dy*dy);
+    const slowRadius=200;
+    const speedFactor = dist >= slowRadius ? 1.0 : 0.5 + 0.5*(dist/slowRadius);
+
+    ic.progress+=dt/(ic.dur/speedFactor);
+    if(ic.progress>=1){
+      ic.progress=0;
+      const nxt=resolveNext(ic, ic.seg);
+      if(nxt && SEG[nxt]){
+        ic.seg=nxt;
+        ic.samples=_SC.get(SEG[nxt]);
+        ic.dur=_segDurs[nxt]||4000;
+      } else {
+        ic.samples=_SC.get(SEG[ic.seg]);
+        ic.dur=_segDurs[ic.seg]||4000;
+      }
+      // At spawn point: recycle with delay for continuous flow
+      const atSpawn=(ic.seg===ic._startSeg && ic.progress<0.01);
+      if(atSpawn){
+        if(!grp.active){
+          // Group inactive: park permanently
+          ic._parked=true;
+          ic.progress=0;
+          const p=lerp(ic.samples, 0);
+          ic.x=p[0]; ic.y=p[1];
+          continue;
+        }
+        // Vía cerrada: no respawnar desde ese punto
+        if(ic._startSeg==='bocono-rotonda' && !S.viaBocono){
+          ic._parked=true; ic.progress=0;
+          const p=lerp(ic.samples, 0); ic.x=p[0]; ic.y=p[1];
+          continue;
+        }
+        if(ic._startSeg==='interior-rotonda' && !S.viaInterior){
+          ic._parked=true; ic.progress=0;
+          const p=lerp(ic.samples, 0); ic.x=p[0]; ic.y=p[1];
+          continue;
+        }
+        if(ic._startSeg==='gazapa-rotonda' && !S.viaGazapa){
+          ic._parked=true; ic.progress=0;
+          const p=lerp(ic.samples, 0); ic.x=p[0]; ic.y=p[1];
+          continue;
+        }
+        // Ext icons: 15% chance to respawn, 85% get extra long delay
+        if(ic.pop==='ext' && R()>0.15){
+          ic._spawnDelay = 4000 + R()*6000; // 8-20s delay = rare
+          ic._parked = true;
+          ic.progress=0;
+          const p=lerp(ic.samples, 0);
+          ic.x=p[0]; ic.y=p[1];
+          continue;
+        }
+        // Normal respawn: oscillating interval
+        let _si = _getSpawnInterval();
+        // Evento: venezolanos spawnean más rápido
+        if(ic.pop==='ven' && window._eventSpawnMult>1) _si = Math.round(_si / window._eventSpawnMult);
+        ic._spawnDelay = _si;
+        ic._parked = true;
+        ic.progress=0;
+        const p=lerp(ic.samples, 0);
+        ic.x=p[0]; ic.y=p[1];
+        continue;
+      }
+    }
+    const p=lerp(ic.samples, ic.progress);
+    ic.x=p[0]; ic.y=p[1];
+    // Yukpas passing near a focus: check if they should divert
+    if(ic.pop==='yuk' && S.yukpas && typeof _checkYukpaDivert==='function') _checkYukpaDivert(ic);
+    // Population contagion: 20% chance when passing near active focus
+    if(!ic._sick && !ic._sickChecked && S.yukpas && ic.pop!=='yuk' && window._focusState){
+      let infected=false;
+      // Foco fijo 1: asentamiento yukpa (siempre activo con yukpas)
+      const hm=_yukHome();
+      if(_dist(ic.x,ic.y,hm.x,hm.y)<=70){
+        ic._sickChecked=true;
+        if(Math.random()<0.35){ic._sick=true;infected=true;}
+      }
+      // Focos dinámicos 2-4 + custom
+      if(!infected){
+        const fKeys=Object.keys(window._focusState);
+        for(let fk=0;fk<fKeys.length;fk++){
+          const fi=parseInt(fKeys[fk]);
+          const st=window._focusState[fi];
+          if(!st || st.phase!=='staying') continue;
+          const spot=st.spot;
+          if(!spot) continue;
+          // Foco occidental (377,411) contagia también en spawn Jardín (380,215)
+          const isOccidental=(Math.abs(spot.x-377)<10 && Math.abs(spot.y-411)<10);
+          if(isOccidental && _dist(ic.x,ic.y,380,215)<=80){
+            ic._sickChecked=true;
+            if(Math.random()<0.35) ic._sick=true;
+            break;
+          }
+          if(_dist(ic.x,ic.y,spot.x,spot.y)<=70){
+            ic._sickChecked=true;
+            if(Math.random()<0.35) ic._sick=true;
+            break;
+          }
+        }
+      }
+    }
+    // Contagio entre población: un enfermo puede contagiar a alguien sano cercano (5%)
+    if(ic._sick && S.yukpas && ic.pop!=='yuk' && (!ic._lastSpread || now-ic._lastSpread>500)){
+      ic._lastSpread=now;
+      for(let j=Math.max(0,i-20),jEnd=Math.min(ICONS.length,i+20);j<jEnd;j++){
+        const other=ICONS[j];
+        if(other===ic||other._sick||other._sickChecked||other._parked||other._visHidden) continue;
+        if(other.pop==='yuk') continue;
+        if(_dist(ic.x,ic.y,other.x,other.y)<=30){
+          other._sickChecked=true;
+          if(Math.random()<0.12) other._sick=true;
+        }
+      }
+    }
+  }
+  // Tick focus yukpas (disease carriers)
+  if(S.yukpas && window._focusYukpas) _tickFocusYukpas(dt);
+  drawIcons();
+}
+
+/* ── 10. GROUP VISIBILITY API ── */
+window._flowGroups = GROUPS;
+// Set group active state: active=icons spawn and move, inactive=icons finish route then park at spawn
+window._flowSetVis = function(gid, vis){
+  if(!GROUPS[gid]) return;
+  GROUPS[gid].active = vis;
+  if(vis){
+    const icons=GROUPS[gid].icons;
+    let accDelay=0;
+    icons.forEach((ic)=>{
+      if(ic._parked){
+        // No spawnar si el punto de origen está en vía cerrada
+        if(ic._startSeg==='bocono-rotonda' && !S.viaBocono){ return; }
+        if(ic._startSeg==='interior-rotonda' && !S.viaInterior){ return; }
+        if(ic._startSeg==='gazapa-rotonda' && !S.viaGazapa){ return; }
+        ic.seg=ic._startSeg;
+        ic.samples=_SC.get(SEG[ic.seg]);
+        ic.dur=_segDurs[ic.seg]||4000;
+        ic.progress=0;
+        const p=lerp(ic.samples, 0);
+        ic.x=p[0]; ic.y=p[1];
+        accDelay += 300 + R()*500;
+        ic._spawnDelay = accDelay;
+      }
+    });
+  }
+};
+// Drain = just set inactive, icons will naturally park at spawn
+window._flowDrain = function(gid){
+  if(!GROUPS[gid]) return;
+  GROUPS[gid].active = false;
+};
+window._flowCancelDrain = function(gid){
+  if(!GROUPS[gid]) return;
+  GROUPS[gid].active = true;
+  GROUPS[gid].icons.forEach(ic=>{ ic._parked=false; });
+};
+
+/* ── 11. RESIZE ── */
+window.addEventListener('resize', ()=>{ setupCanvas(); });
+
+/* ── 12. START ── */
+function init(){
+  populateIcons();
+  setupCanvas();
+  _raf=requestAnimationFrame(tick);
+}
+if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',init);
+else init();
+
+window._wpEngine={ICONS,GROUPS,SEG,_SC,_segDurs,resolveNext,lerp,addIcon,_getSpawnInterval};
+})();
+
+
+/* ═══ INIT ═══ */
+applyRivers();
+applyFrontera();
+applyJardin();
+applyViaInterior();
+applyViaBocono();
+applyViaGazapa();
+applyYukpas();
+renderInds();
+updateMap();
+setTimeout(()=>{ addMsg('sim', stateDesc(), true); }, 400);
+</script>
+<div id="toast-container"></div>
+<script>
+/* ═══ DRAG FOCOS + INSERTAR FOCO NUEVO ═══ */
+(function(){
+const dSvg=document.getElementById('disease-svg');
+const dOv=document.getElementById('disease-overlay');
+const mapWrap=document.querySelector('.map-wrap');
+const ovSvg=document.getElementById('ov');
+
+function svgCoords(e){
+  const r=dSvg.getBoundingClientRect();
+  const scaleX=1919/r.width, scaleY=1056/r.height;
+  return {x:(e.clientX-r.left)*scaleX, y:(e.clientY-r.top)*scaleY};
+}
+
+// ─── DRAG ───
+let _dragFi=null, _dragOff={x:0,y:0};
+
+function _getFocoCenter(fi){
+  const g=document.getElementById('disease-group-'+fi);
+  if(!g||!g.firstElementChild) return null;
+  return {x:parseFloat(g.firstElementChild.getAttribute('cx')),
+          y:parseFloat(g.firstElementChild.getAttribute('cy'))};
+}
+
+function _hitFoco(sx,sy){
+  const fis=[]; 
+  // Check custom focos
+  if(window._customFocos) window._customFocos.forEach(c=>fis.push(c));
+  [4,3,2,1].forEach(f=>fis.push(f));
+  for(const fi of fis){
+    const g=document.getElementById('disease-group-'+fi);
+    if(!g || g.childElementCount===0) continue;
+    const op=parseFloat(g.style.opacity); if(op<0.1 && !(op===0 && g.classList.contains('draggable'))) continue;
+    const circles=g.querySelectorAll('circle');
+    for(const c of circles){
+      const cx=parseFloat(c.getAttribute('cx')), cy=parseFloat(c.getAttribute('cy'));
+      const r=parseFloat(c.getAttribute('r'));
+      if(Math.hypot(sx-cx,sy-cy)<=r+15) return fi;
+    }
+  }
+  return null;
+}
+
+function _moveFoco(fi,nx,ny){
+  const g=document.getElementById('disease-group-'+fi);
+  if(!g) return;
+  const old=_getFocoCenter(fi); if(!old) return;
+  const dx=nx-old.x, dy=ny-old.y;
+  g.querySelectorAll('circle').forEach(c=>{
+    c.setAttribute('cx',parseFloat(c.getAttribute('cx'))+dx);
+    c.setAttribute('cy',parseFloat(c.getAttribute('cy'))+dy);
+  });
+  // Update state
+  if(fi===1){
+    window._focoFijo1={x:nx,y:ny};
+  } else if(window._focusState[fi] && window._focusState[fi].spot){
+    window._focusState[fi].spot.x=nx;
+    window._focusState[fi].spot.y=ny;
+  }
+  // Move yukpas
+  if(fi>=2 && window._focusYukpas && window._focusYukpas[fi]){
+    window._focusYukpas[fi].forEach(ic=>{
+      if(ic._focusArrived && !ic._returning){ic.x+=dx;ic.y+=dy;}
+      if(ic._focusDest){ic._focusDest.x+=dx;ic._focusDest.y+=dy;}
+    });
+  }
+  if(fi===1 && window._homeYukpas){
+    window._homeYukpas.forEach(ic=>{ic.x+=dx;ic.y+=dy;});
+  }
+}
+
+// Pointer events on the disease SVG itself
+dSvg.style.pointerEvents='none';
+dSvg.addEventListener('pointerdown',function(e){
+  if(window._focoInsertMode) return;
+  const p=svgCoords(e);
+  const fi=_hitFoco(p.x,p.y);
+  if(!fi) return;
+  e.preventDefault(); e.stopPropagation();
+  _dragFi=fi;
+  const c=_getFocoCenter(fi);
+  _dragOff.x=p.x-(c?c.x:0); _dragOff.y=p.y-(c?c.y:0);
+});
+window.addEventListener('pointermove',function(e){
+  if(!_dragFi) return;
+  e.preventDefault();
+  const p=svgCoords(e);
+  _moveFoco(_dragFi,Math.max(30,Math.min(1889,p.x-_dragOff.x)),Math.max(30,Math.min(1026,p.y-_dragOff.y)));
+});
+window.addEventListener('pointerup',function(){_dragFi=null;});
+
+// Enable pointer events on SVG when overlay is active
+setInterval(function(){
+  if(dOv.classList.contains('active')){
+    dSvg.style.pointerEvents='auto';
+    dSvg.style.cursor='grab';
+  } else {
+    dSvg.style.pointerEvents='none';
+  }
+},500);
+
+window._focoFijo1=null;
+
+// ─── INSERT ───
+window._focoInsertMode=false;
+window._customFocos=window._customFocos||[];
+let _nextCustomId=5;
+
+window._enterFocoMode=function(){
+  if(!S.yukpas){showToast('FOCOS','Activa YUKPAS primero','warn');return;}
+  // Cancelar modo ayuda si activo
+  if(window._ayudaMode){
+    window._ayudaMode=false;
+    const ba=document.getElementById('btn-ayuda-sanit');
+    ba.style.background=''; ba.style.color=''; ba.textContent='🏥 AYUDA';
+  }
+  window._focoInsertMode=!window._focoInsertMode;
+  const btn=document.getElementById('btn-add-foco');
+  if(window._focoInsertMode){
+    btn.classList.add('active'); btn.textContent='✕ CANCELAR';
+    mapWrap.classList.add('foco-mode');
+    showToast('INSERTAR FOCO','Clic en el mapa para colocar foco sanitario','info');
+  } else {
+    btn.classList.remove('active'); btn.textContent='+ FOCO';
+    mapWrap.classList.remove('foco-mode');
+  }
+};
+
+function _nearestVia(x,y){
+  const vias=[{x:878,y:458},{x:1050,y:644},{x:1447,y:300},{x:481,y:119},
+    {x:93,y:779},{x:834,y:752},{x:1919,y:283},{x:1000,y:583},
+    {x:1200,y:421},{x:380,y:215},{x:1070,y:1054},{x:512,y:1054}];
+  let best=vias[0],bestD=Infinity;
+  for(const v of vias){const d=Math.hypot(x-v.x,y-v.y);if(d<bestD){bestD=d;best=v;}}
+  return best;
+}
+
+mapWrap.addEventListener('click',function(e){
+  if(!window._focoInsertMode) return;
+  e.stopPropagation();
+  // Get SVG coords via ov (main SVG overlay)
+  const r=ovSvg.getBoundingClientRect();
+  const scaleX=1919/r.width, scaleY=1056/r.height;
+  const nx=Math.round((e.clientX-r.left)*scaleX);
+  const ny=Math.round((e.clientY-r.top)*scaleY);
+  if(nx<10||nx>1909||ny<10||ny>1046) return;
+
+  const cid=_nextCustomId++;
+  const gid='disease-group-'+cid;
+  const ns='http://www.w3.org/2000/svg';
+  const g=document.createElementNS(ns,'g');
+  g.id=gid; g.classList.add('disease-ring-group'); g.style.opacity='1';
+  const sizeMult=0.7+Math.random()*0.9;
+  const r1=Math.round(45*sizeMult), r2=Math.round(70*sizeMult);
+  const c1=document.createElementNS(ns,'circle');
+  c1.setAttribute('class','disease-ring');
+  c1.setAttribute('cx',nx);c1.setAttribute('cy',ny);c1.setAttribute('r',r1);
+  c1.setAttribute('stroke','#b428dc');c1.setAttribute('stroke-width','3.5');
+  c1.setAttribute('stroke-dasharray','10 5');c1.setAttribute('opacity','0.9');
+  const c2=document.createElementNS(ns,'circle');
+  c2.setAttribute('class','disease-ring');
+  c2.setAttribute('cx',nx);c2.setAttribute('cy',ny);c2.setAttribute('r',r2);
+  c2.setAttribute('stroke','#ff3c3c');c2.setAttribute('stroke-width','3');
+  c2.setAttribute('stroke-dasharray','8 6');c2.setAttribute('opacity','0.8');
+  g.appendChild(c1);g.appendChild(c2);
+  dSvg.appendChild(g);
+
+  const via=_nearestVia(nx,ny);
+  window._focusState[cid]={phase:'staying',spot:{x:nx,y:ny,via:via},sizeMult:sizeMult,startTime:Date.now(),stayStart:Date.now()};
+  window._customFocos.push(cid);
+
+  // Auto-disipación tras 8s (igual que focos dinámicos)
+  setTimeout(function(){
+    const g2=document.getElementById('disease-group-'+cid);
+    if(g2){g2.style.transition='opacity 1.5s ease';g2.style.opacity='0';
+      setTimeout(function(){g2.remove();},1600);
+    }
+    delete window._focusState[cid];
+    const idx=window._customFocos.indexOf(cid);
+    if(idx>=0) window._customFocos.splice(idx,1);
+  },8000);
+
+  window._focoInsertMode=false;
+  const btn=document.getElementById('btn-add-foco');
+  btn.classList.remove('active'); btn.textContent='+ INSERTAR FOCO';
+  mapWrap.classList.remove('foco-mode');
+  showToast('FOCO CREADO','Foco en ('+nx+','+ny+') — arrastra para mover','success');
+},true);
+
+// Clean custom focos when yukpas deactivated
+const _origStop=stopDiseaseRotation;
+stopDiseaseRotation=function(){
+  _origStop();
+  (window._customFocos||[]).forEach(function(cid){
+    const g=document.getElementById('disease-group-'+cid);
+    if(g) g.remove();
+    delete window._focusState[cid];
+  });
+  window._customFocos=[];
+  _nextCustomId=5;
+};
+
+// ─── AYUDA SANITARIA (click foco por foco) ───
+window._ayudaMode=false;
+
+window._ayudaSanitaria=function(){
+  if(!S.yukpas){showToast('AYUDA SANITARIA','No hay focos activos','warn');return;}
+  window._ayudaMode=!window._ayudaMode;
+  // Cancel insert mode if active
+  if(window._ayudaMode && window._focoInsertMode){
+    window._focoInsertMode=false;
+    const bf=document.getElementById('btn-add-foco');
+    bf.classList.remove('active'); bf.textContent='+ FOCO';
+    mapWrap.classList.remove('foco-mode');
+  }
+  const btn=document.getElementById('btn-ayuda-sanit');
+  if(window._ayudaMode){
+    btn.style.background='#00cc6688'; btn.style.color='#fff';
+    btn.textContent='✕ CANCELAR';
+    mapWrap.classList.add('foco-mode');
+    showToast('AYUDA SANITARIA','Clic sobre un foco para eliminarlo','info');
+  } else {
+    btn.style.background=''; btn.style.color='';
+    btn.textContent='🏥 AYUDA';
+    mapWrap.classList.remove('foco-mode');
+  }
+};
+
+// Click handler for ayuda mode
+dSvg.addEventListener('click',function(e){
+  if(!window._ayudaMode) return;
+  const p=svgCoords(e);
+  const fi=_hitFoco(p.x,p.y);
+  if(!fi) return;
+  e.preventDefault(); e.stopPropagation();
+
+  // Eliminar el foco clickeado
+  if(fi>=2 && fi<=4){
+    _clearFocusYukpas(fi);
+    window._focusState[fi]=null;
+    const g=document.getElementById('disease-group-'+fi);
+    if(g){g.style.opacity='0';g.innerHTML='';}
+  } else if(fi>=5){
+    // Custom foco
+    const g=document.getElementById('disease-group-'+fi);
+    if(g){g.style.transition='opacity 0.5s';g.style.opacity='0';setTimeout(function(){g.remove();},600);}
+    delete window._focusState[fi];
+    const idx=(window._customFocos||[]).indexOf(fi);
+    if(idx>=0) window._customFocos.splice(idx,1);
+  } else if(fi===1){
+    // Foco fijo — solo lo ocultamos temporalmente (reaparece con rotación)
+    const g=document.getElementById('disease-group-1');
+    if(g) g.style.opacity='0';
+    setTimeout(function(){if(S.yukpas && g) g.style.opacity='1';},10000);
+  }
+
+  // Curar gente cercana al foco eliminado (radio 100px)
+  const center=_getFocoCenter(fi)||(p);
+  const W=window._wpEngine;
+  let cured=0;
+  if(W && W.ICONS){
+    for(let i=0;i<W.ICONS.length;i++){
+      const ic=W.ICONS[i];
+      if(ic._sick && Math.hypot(ic.x-center.x,ic.y-center.y)<=100){
+        ic._sick=false;ic._sickChecked=false;cured++;
+      }
+    }
+  }
+  showToast('FOCO NEUTRALIZADO','Brigada sanitaria desplegada — '+cured+' curados','success');
+  addEvent('🏥 FOCO NEUTRALIZADO');
+
+  // No salir del modo — permitir eliminar más focos seguidos
+});
+})();
+</script>
+
+<script>
+(function(){
+  var wrap = document.querySelector('.map-wrap');
+  var ov = document.getElementById('ov');
+})();
+</script>
+
+<!-- OVERLAY EVENTO -->
+<div id="event-overlay">
+  <div id="event-card">
+    <h2 id="ev-icon">⚡</h2>
+    <h3 id="ev-title">EVENTO</h3>
+    <p id="ev-desc">Descripción del evento.</p>
+    <button onclick="_closeEvent()">ENTENDIDO</button>
+  </div>
+</div>
+
+<script>
+/* ═══ SISTEMA DE EVENTOS ALEATORIOS ═══ */
+window._activeEvent = null;
+window._eventSpawnMult = 1;    // multiplicador spawn venezolanos
+window._eventVenReturnMult = 1; // multiplicador retorno a Ureña
+
+const RANDOM_EVENTS = [
+  {
+    id: 'crisis-venezuela',
+    icon: '🇻🇪💥',
+    title: 'CRISIS EN VENEZUELA',
+    subtitle: 'Colapso económico y protestas masivas',
+    desc: 'Una crisis política y económica estalla en Venezuela. Miles de personas huyen hacia la frontera colombiana. Oleada migratoria masiva — solo el 1% regresa a Ureña.',
+    apply: function(){
+      window._eventSpawnMult = 12;
+      const W=window._wpEngine; if(!W) return;
+      const formalIn='M 1919 283 L 1447 300 Q 1300 318 1200 421 Q 1100 490 1050 512 Q 1020 535 1024 560 Q 1030 580 1015 599 L 1050 644 L 1070 867 L 1051 984 L 1070 1054';
+      const evGid='_ev-crisis';
+      // Oleada inicial: 30 íconos con delay escalonado
+      for(let i=0;i<30;i++){
+        const ic=W.addIcon(evGid, R()<0.12?'ext':'ven', false, formalIn, 14, 0, {});
+        ic._spawnDelay = Math.round(i*60 + R()*400);
+        ic._parked = false;
+      }
+      // Forzar grupo activo
+      W.GROUPS[evGid].active=true;
+      // Oleada continua cada 1.3s
+      window._crisisInterval=setInterval(function(){
+        if(!window._activeEvent) return;
+        const W2=window._wpEngine; if(!W2) return;
+        for(let i=0;i<12;i++){
+          const baseD=W2._getSpawnInterval();
+          const ic=W2.addIcon(evGid, R()<0.12?'ext':'ven', false, formalIn, 14, 0, {});
+          ic._spawnDelay = Math.round(baseD + R()*baseD);
+          ic._parked = false;
+        }
+        W2.GROUPS[evGid].active=true;
+      },1300);
+      addMsg('sim','[EVENTO] CRISIS EN VENEZUELA 🇻🇪💥\n\n[MICRO] Oleada migratoria masiva hacia Cúcuta. Miles cruzan la frontera. Solo 1% regresa a Ureña. Los que iban de camino reconsideran en la rotonda.\n\n[MACRO] Presión migratoria extrema. Servicios públicos saturados.\n\nEco: Demanda de servicios básicos ↑↑↑ | Comercio informal ↑↑.\nSoc: Tensión social ↑↑ | Xenofobia ↑ | Hacinamiento ↑↑.\nTer: Infraestructura fronteriza colapsada.', true);
+      addEvent('🇻🇪 CRISIS VENEZUELA — oleada migratoria');
+      showToast('CRISIS VENEZUELA','Oleada masiva — solo 1% regresa','danger',6000);
+    },
+    duration: 30000
+  },
+  {
+    id: 'paro-interior',
+    icon: '🚧✊',
+    title: 'PARO EN VÍA AL INTERIOR',
+    subtitle: 'Bloqueo vial por manifestación social',
+    desc: 'Un paro cívico bloquea la vía al interior de la ciudad. Todo el tráfico que se dirigía al interior es desviado obligatoriamente por La Gazapa. Congestión masiva en ruta alterna.',
+    apply: function(){
+      // Guardar estado previo
+      window._paroInteriorPrev = S.viaInterior;
+      // Cerrar vía interior
+      S.viaInterior = false;
+      const tog = document.getElementById('tog-via-interior');
+      if(tog) tog.checked = false;
+      applyViaInterior();
+      // Forzar Gazapa abierta si estaba cerrada
+      if(!S.viaGazapa){
+        window._paroGazapaWasOff = true;
+        S.viaGazapa = true;
+        const togG = document.getElementById('tog-via-gazapa');
+        if(togG) togG.checked = true;
+        applyViaGazapa();
+      }
+      // Activar flujos de Gazapa a máximo
+      svgOpFlow('fp-gazapa-a', 1);
+      svgOpFlow('fp-gazapa-ven', 1);
+      svgOpFlow('fp-local-gj', 1);
+      svgOpFlow('fp-local-jg', 1);
+      // El wrapper resolveNext redirige 80% de todo el tráfico a Gazapa
+      recalcIndicators();
+      addMsg('sim','[EVENTO] PARO EN VÍA AL INTERIOR 🚧✊\n\n[MICRO] Manifestación social bloquea completamente la vía al interior. Todo el tráfico desviado masivamente por La Gazapa. Congestión severa en ruta alterna.\n\n[MACRO] Aislamiento parcial del centro urbano. Presión sobre La Gazapa ↑↑↑.\n\nEco: Comercio interior paralizado ↓↓ | Costos logísticos ↑↑ | Gazapa sobrecargada ↑↑.\nSoc: Protesta social activa | Tensión ↑↑ | Movilidad restringida.\nTer: Vía al interior bloqueada | Gazapa como única alternativa.', true);
+      addEvent('🚧 PARO — vía interior bloqueada');
+      showToast('PARO INTERIOR','Vía bloqueada — desvío masivo por La Gazapa','danger',6000);
+    },
+    revert: function(){
+      // Restaurar estado previo
+      if(window._paroInteriorPrev !== undefined){
+        S.viaInterior = window._paroInteriorPrev;
+        const tog = document.getElementById('tog-via-interior');
+        if(tog) tog.checked = S.viaInterior;
+        applyViaInterior();
+      }
+      if(window._paroGazapaWasOff){
+        S.viaGazapa = false;
+        const togG = document.getElementById('tog-via-gazapa');
+        if(togG) togG.checked = false;
+        applyViaGazapa();
+        window._paroGazapaWasOff = false;
+      }
+      recalcIndicators();
+    },
+    duration: 25000
+  }
+];
+
+function _showEventOverlay(ev){
+  document.getElementById('ev-icon').textContent = ev.icon;
+  document.getElementById('ev-title').textContent = ev.title;
+  document.getElementById('ev-desc').textContent = ev.desc;
+  const card = document.getElementById('event-card');
+  card.querySelector('h3').textContent = ev.subtitle;
+  document.getElementById('event-overlay').classList.add('show');
+}
+
+window._closeEvent = function(){
+  document.getElementById('event-overlay').classList.remove('show');
+};
+
+window._stopEvent = function(){
+  if(!window._activeEvent){
+    showToast('SIN EVENTO','No hay evento activo','warn');
+    return;
+  }
+  // Llamar revert del evento si existe
+  if(window._activeEventObj && window._activeEventObj.revert) window._activeEventObj.revert();
+  window._activeEventObj = null;
+  // Limpiar todo
+  window._eventSpawnMult = 1;
+  window._activeEvent = null;
+  if(window._crisisInterval){clearInterval(window._crisisInterval);window._crisisInterval=null;}
+  if(window._eventTimeout){clearTimeout(window._eventTimeout);window._eventTimeout=null;}
+  // Eliminar íconos de eventos
+  const W=window._wpEngine;
+  if(W){
+    for(let i=W.ICONS.length-1;i>=0;i--){
+      const g=W.ICONS[i].gid;
+      if(g==='_ev-crisis'||g==='_ev-paro') W.ICONS.splice(i,1);
+    }
+    ['_ev-crisis','_ev-paro'].forEach(function(gn){
+      if(W.GROUPS[gn]){W.GROUPS[gn].icons=[];W.GROUPS[gn].active=false;}
+    });
+  }
+  if(window._paroInterval){clearInterval(window._paroInterval);window._paroInterval=null;}
+  document.getElementById('event-overlay').classList.remove('show');
+  showToast('EVENTO DETENIDO','Situación normalizada manualmente','info',4000);
+  addEvent('EVENTO DETENIDO — intervención manual');
+  // FORZAR normalización de todos los flujos
+  applyFrontera();
+  applyJardin();
+  applyViaInterior();
+  applyViaBocono();
+  applyViaGazapa();
+  applyRivers();
+  [1,2,3].forEach(function(n){applyTrocha(n);});
+  if(S.yukpas) updateYukpaFlows();
+  // Reset todos los íconos normales a su spawn original
+  var W2=window._wpEngine;
+  if(W2){
+    var _idx=0;
+    for(var i=0;i<W2.ICONS.length;i++){
+      var ic=W2.ICONS[i];
+      if(ic.gid.startsWith('_')) continue;
+      ic.seg=ic._startSeg;
+      ic.samples=W2._SC.get(W2.SEG[ic._startSeg]);
+      ic.dur=W2._segDurs[ic._startSeg]||4000;
+      ic.progress=0;
+      ic._parked=false;
+      ic._visHidden=false;
+      var base=W2._getSpawnInterval();
+      ic._spawnDelay=Math.round(_idx*150 + R()*base);
+      _idx++;
+      var p=W2.lerp(ic.samples,0);
+      ic.x=p[0]; ic.y=p[1];
+    }
+  }
+  recalcIndicators();
+};
+
+window._triggerRandomEvent = function(){
+  if(window._activeEvent){
+    showToast('EVENTO ACTIVO','Ya hay un evento en curso — espera a que termine','warn');
+    return;
+  }
+  const ev = RANDOM_EVENTS[Math.floor(Math.random() * RANDOM_EVENTS.length)];
+  window._activeEvent = ev.id;
+  window._activeEventObj = ev;
+  _showEventOverlay(ev);
+  ev.apply();
+  recalcIndicators();
+  // Auto-revert after duration
+  window._eventTimeout=setTimeout(function(){
+    window._eventSpawnMult = 1;
+    window._activeEvent = null;
+    // Llamar revert del evento si existe
+    if(window._activeEventObj && window._activeEventObj.revert) window._activeEventObj.revert();
+    window._activeEventObj = null;
+    
+    
+    if(window._crisisInterval){clearInterval(window._crisisInterval);window._crisisInterval=null;}
+    // Eliminar todos los íconos del evento de golpe
+    const W3=window._wpEngine;
+    if(W3){
+      // Remover íconos del grupo crisis del array principal
+      for(let i=W3.ICONS.length-1;i>=0;i--){
+        if(W3.ICONS[i].gid==='_ev-crisis') W3.ICONS.splice(i,1);
+      }
+      // Limpiar grupo
+      if(W3.GROUPS['_ev-crisis']){
+        W3.GROUPS['_ev-crisis'].icons=[];
+        W3.GROUPS['_ev-crisis'].active=false;
+      }
+    }
+    // Mostrar alerta centrada de finalización
+    document.getElementById('ev-icon').textContent='✅';
+    document.getElementById('ev-title').textContent='EVENTO FINALIZADO';
+    document.getElementById('event-card').querySelector('h3').textContent='Situación estabilizada';
+    document.getElementById('ev-desc').textContent='La crisis se estabiliza gradualmente. Los flujos migratorios vuelven a niveles normales.';
+    document.getElementById('event-overlay').classList.add('show');
+    addEvent('EVENTO FINALIZADO — normalización');
+    addMsg('sim','[EVENTO FINALIZADO] La crisis se estabiliza. Flujos migratorios vuelven a niveles normales.\n\nEco: Presión sobre servicios ↓ gradualmente.\nSoc: Tensión social persiste pero disminuye.', true);
+    // FORZAR normalización de todos los flujos
+    applyFrontera();
+    applyJardin();
+    applyViaInterior();
+    applyViaBocono();
+    applyViaGazapa();
+    applyRivers();
+    [1,2,3].forEach(function(n){applyTrocha(n);});
+    if(S.yukpas) updateYukpaFlows();
+    // Reset todos los íconos normales a su spawn original
+    var W4=window._wpEngine;
+    if(W4){
+      var _idx2=0;
+      for(var j=0;j<W4.ICONS.length;j++){
+        var ic2=W4.ICONS[j];
+        if(ic2.gid.startsWith('_')) continue;
+        ic2.seg=ic2._startSeg;
+        ic2.samples=W4._SC.get(W4.SEG[ic2._startSeg]);
+        ic2.dur=W4._segDurs[ic2._startSeg]||4000;
+        ic2.progress=0;
+        ic2._parked=false;
+        ic2._visHidden=false;
+        var base2=W4._getSpawnInterval();
+        ic2._spawnDelay=Math.round(_idx2*150 + R()*base2);
+        _idx2++;
+        var p2=W4.lerp(ic2.samples,0);
+        ic2.x=p2[0]; ic2.y=p2[1];
+      }
+    }
+    recalcIndicators();
+  }, ev.duration);
+};
+</script>
+</body>
+</html>
